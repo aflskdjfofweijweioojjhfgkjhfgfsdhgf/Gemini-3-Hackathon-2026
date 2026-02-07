@@ -1,28 +1,16 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import Footer from './Footer';
 import PageTransition from './PageTransition';
 import PublicHeader from './layouts/PublicHeader';
 
 /**
- * Privacy Policy page that embeds the Termly-hosted privacy policy.
- * The policy content is loaded dynamically via Termly's embed script,
- * keeping legal text always up-to-date without code changes.
+ * Privacy Policy page that embeds the Termly-hosted privacy policy
+ * via a direct iframe to the Termly policy viewer. Uses the iframe
+ * approach instead of the embed script to avoid conflicts with
+ * Termly's own auto-blocker consent banner.
  */
 const PrivacyPolicyPage: React.FC = () => {
-    const TERMLY_POLICY_UUID = '0ca7a042-090c-4913-9546-6a752c13e88a';
-
-    useEffect(() => {
-        // Inject the Termly embed script on mount
-        const script = document.createElement('script');
-        script.src = 'https://app.termly.io/embed-policy.min.js';
-        script.async = true;
-        document.body.appendChild(script);
-
-        return () => {
-            // Clean up on unmount
-            document.body.removeChild(script);
-        };
-    }, []);
+    const TERMLY_POLICY_URL = 'https://app.termly.io/policy-viewer/policy.html?policyUUID=0ca7a042-090c-4913-9546-6a752c13e88a';
 
     return (
         <div className="min-h-screen bg-white dark:bg-gray-900 flex flex-col">
@@ -30,16 +18,17 @@ const PrivacyPolicyPage: React.FC = () => {
             <PageTransition>
 
                 <main className="flex-1 max-w-4xl mx-auto w-full px-4 sm:px-6 py-12">
-                    <div
-                        data-termly-embed
-                        data-id={TERMLY_POLICY_UUID}
-                        data-type="iframe"
+                    <iframe
+                        src={TERMLY_POLICY_URL}
+                        title="Privacy Policy"
+                        className="w-full border-0"
+                        style={{ minHeight: '80vh' }}
                     />
                 </main>
 
             </PageTransition>
             <Footer />
-        </div >
+        </div>
     );
 };
 
