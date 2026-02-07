@@ -34,6 +34,7 @@ const Footer: React.FC = () => {
             <Link to="/pricing" className="hover:text-gray-900 dark:hover:text-white transition-colors">Pricing</Link>
             <Link to="/privacy" className="hover:text-gray-900 dark:hover:text-white transition-colors">Privacy</Link>
             <Link to="/terms" className="hover:text-gray-900 dark:hover:text-white transition-colors">Terms</Link>
+            <Link to="/cookies" className="hover:text-gray-900 dark:hover:text-white transition-colors">Cookies</Link>
             <a href="#" className="termly-display-preferences hover:text-gray-900 dark:hover:text-white transition-colors">Consent Preferences</a>
           </nav>
         </div>

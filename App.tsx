@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import AboutPage from './components/AboutPage';
 import AuthPage from './components/AuthPage';
 import ConsentFlowPage from './components/ConsentFlowPage';
+import CookiePolicyPage from './components/CookiePolicyPage';
 import Editor from './components/Editor';
 import HomePage from './components/HomePage';
 import InsightsListPage from './components/InsightsListPage';
@@ -38,6 +39,7 @@ const App: React.FC = () => {
               <Route path="/about" element={<AboutPage />} />
               <Route path="/privacy" element={<PrivacyPolicyPage />} />
               <Route path="/terms" element={<TermsPage />} />
+              <Route path="/cookies" element={<CookiePolicyPage />} />
               <Route path="/auth" element={<AuthPage />} />
 
               {/* Consent flow - requires auth but NOT consent */}
