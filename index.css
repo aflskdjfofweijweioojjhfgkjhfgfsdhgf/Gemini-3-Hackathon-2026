@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+/* Force class-based dark mode (Tailwind v4) */
+@variant dark (&:where(.dark, .dark *));
+
+/* Use system default font stack */
+body {
+    @apply bg-gray-50 text-gray-900 antialiased;
+}
+
+.dark body {
+    @apply bg-gray-900 text-gray-100;
+}

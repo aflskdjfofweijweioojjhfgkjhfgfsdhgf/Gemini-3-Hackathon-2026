@@ -1,0 +1,191 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ──────────────────────────────────────────────────────────
+    // Helper functions
+    // ──────────────────────────────────────────────────────────
+
+    /// Returns true if the caller is authenticated.
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /// Returns true if the caller's UID matches the path parameter.
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /// Returns true if the incoming document's `uid` field matches the caller.
+    function uidMatchesAuth() {
+      return request.resource.data.uid == request.auth.uid;
+    }
+
+    /// Returns true if a field exists and is a string.
+    function isString(field) {
+      return field is string;
+    }
+
+    /// Returns true if a field exists and is a number.
+    function isNumber(field) {
+      return field is number;
+    }
+
+    // ──────────────────────────────────────────────────────────
+    // User profile
+    // ──────────────────────────────────────────────────────────
+
+    match /users/{userId} {
+      // READ: owner can read their own profile
+      allow read: if isOwner(userId);
+
+      // CREATE: owner can create their profile on first sign-in.
+      // The subscription field must use the default values — clients
+      // cannot grant themselves Pro access on creation.
+      allow create: if isOwner(userId)
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.subscription.status == 'none'
+        && request.resource.data.subscription.plan == 'basic';
+
+      // UPDATE: owner can update non-subscription profile fields
+      // (displayName, email). Subscription fields are immutable from
+      // the client — only the Cloud Function admin SDK can change them.
+      allow update: if isOwner(userId)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.subscription == resource.data.subscription;
+
+      // DELETE: not allowed from client
+      allow delete: if false;
+
+      // ────────────────────────────────────────────────────────
+      // Resume Index (lightweight cards for list pages)
+      // ────────────────────────────────────────────────────────
+
+      match /resumeIndex/{nodeId} {
+        allow read: if isOwner(userId);
+
+        allow create: if isOwner(userId)
+          && isString(request.resource.data.id)
+          && isString(request.resource.data.uid)
+          && isNumber(request.resource.data.createdAt)
+          && isNumber(request.resource.data.updatedAt);
+
+        allow update: if isOwner(userId);
+
+        allow delete: if isOwner(userId);
+      }
+
+      // ────────────────────────────────────────────────────────
+      // Resume Nodes (branching system)
+      // ────────────────────────────────────────────────────────
+
+      match /resumeNodes/{nodeId} {
+
+        // READ: only the owner can read their nodes
+        allow read: if isOwner(userId);
+
+        // CREATE: must be authenticated owner, uid must match,
+        //         required fields must be present and correctly typed
+        allow create: if isOwner(userId)
+          && uidMatchesAuth()
+          && isString(request.resource.data.id)
+          && isString(request.resource.data.branchName)
+          && isString(request.resource.data.description)
+          && isString(request.resource.data.markdown)
+          && isNumber(request.resource.data.currentVersion)
+          && isNumber(request.resource.data.createdAt)
+          && isNumber(request.resource.data.updatedAt)
+          // rootId must be a string (points to self or ancestor)
+          && isString(request.resource.data.rootId)
+          // metadata map must exist
+          && request.resource.data.metadata is map
+          // metadata must not exceed 20 keys to prevent abuse
+          && request.resource.data.metadata.size() <= 20
+          // markdown content capped at 100KB to prevent abuse
+          && request.resource.data.markdown.size() <= 102400;
+
+        // UPDATE: owner only, cannot change uid/id/rootId after creation
+        allow update: if isOwner(userId)
+          && uidMatchesAuth()
+          // Immutable fields — cannot be changed after creation
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.rootId == resource.data.rootId
+          && request.resource.data.createdAt == resource.data.createdAt
+          // Metadata guard
+          && request.resource.data.metadata is map
+          && request.resource.data.metadata.size() <= 20
+          // Markdown size guard
+          && request.resource.data.markdown.size() <= 102400;
+
+        // DELETE: owner only
+        allow delete: if isOwner(userId);
+
+        // ──────────────────────────────────────────────────────
+        // Versions subcollection
+        // ──────────────────────────────────────────────────────
+
+        match /versions/{versionId} {
+          allow read: if isOwner(userId);
+
+          allow create: if isOwner(userId)
+            && isNumber(request.resource.data.version)
+            && isNumber(request.resource.data.timestamp);
+
+          // Versions are immutable snapshots — no updates allowed
+          allow update: if false;
+
+          allow delete: if isOwner(userId);
+        }
+
+        // ──────────────────────────────────────────────────────
+        // Feedback subcollection
+        // ──────────────────────────────────────────────────────
+
+        match /feedback/{feedbackId} {
+          allow read: if isOwner(userId);
+
+          allow create: if isOwner(userId)
+            && isString(request.resource.data.id)
+            && isString(request.resource.data.resumeId)
+            && isString(request.resource.data.persona)
+            && isNumber(request.resource.data.createdAt);
+
+          // Feedback entries are immutable — no updates allowed
+          allow update: if false;
+
+          allow delete: if isOwner(userId);
+        }
+
+        // ──────────────────────────────────────────────────────
+        // Insights subcollection
+        // ──────────────────────────────────────────────────────
+
+        match /insights/{insightId} {
+          allow read: if isOwner(userId);
+
+          allow create: if isOwner(userId)
+            && isString(request.resource.data.id)
+            && isString(request.resource.data.resumeNodeId)
+            && isNumber(request.resource.data.versionAtCapture)
+            && isString(request.resource.data.persona)
+            && isNumber(request.resource.data.capturedAt);
+
+          // Insights are immutable — no updates allowed
+          allow update: if false;
+
+          allow delete: if isOwner(userId);
+        }
+      }
+    }
+
+    // ──────────────────────────────────────────────────────────
+    // Default deny — everything not explicitly matched is blocked
+    // ──────────────────────────────────────────────────────────
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
