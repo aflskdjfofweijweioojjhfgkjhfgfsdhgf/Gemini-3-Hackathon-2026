@@ -61,7 +61,7 @@ export async function extractRawText(
             language: parsed.language,
             extractedAt: new Date().toISOString(),
             sourceMimeType: mimeType,
-            sourceFileName: fileName,
+            ...(fileName != null && { sourceFileName: fileName }),
         };
 
         console.log(
