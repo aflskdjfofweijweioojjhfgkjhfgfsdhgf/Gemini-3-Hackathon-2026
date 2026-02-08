@@ -214,7 +214,9 @@ const SidebarLayout: React.FC<SidebarLayoutProps> = ({ children }) => {
                 {children}
 
                 {/* ─── Footer ─────────────────────────────────────────── */}
-                <Footer />
+                <div className="mt-auto -mx-4 -mb-4 md:-mx-6 md:-mb-6">
+                    <Footer />
+                </div>
             </main>
         </div>
     );
