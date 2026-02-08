@@ -23,7 +23,7 @@ const FAQ_ITEMS: FaqItem[] = [
     {
         question: 'Why was this built?',
         answer:
-            'auth.careers was created for the Gemini 3 Hackathon — a global competition hosted by Google DeepMind with a $100,000 prize pool. We wanted to build something that genuinely helps people. Job hunting is stressful, and most applicants never learn why they were passed over. We wanted to help close that feedback gap. But the hackathon is just the beginning — we\'re building auth.careers to be a lasting tool that helps job seekers refine how they present themselves.',
+            'auth.careers was created for the Gemini 3 Hackathon — a global competition hosted by Google DeepMind with a $100,000 prize pool. We wanted to build something that genuinely helps people. Job hunting can be challenging, and many applicants report receiving little feedback on their resumes. We wanted to help address that gap. But the hackathon is just the beginning — we\'re building auth.careers to be a lasting tool that helps job seekers refine how they present themselves.',
     },
     {
         question: 'How does the AI analysis work?',
@@ -48,7 +48,7 @@ const FAQ_ITEMS: FaqItem[] = [
     {
         question: 'What makes this different from other resume tools?',
         answer:
-            'Most resume tools give you a single score or a list of keywords. auth.careers is designed to offer multiple perspectives — because different readers may focus on different things. By considering how your resume could be perceived from various angles, you can make more informed decisions about what to change. All feedback is AI-generated and provided for informational purposes only.',
+            'Many resume tools focus on a single score or keyword matching. auth.careers is designed to offer multiple perspectives — because different readers may focus on different things. By considering how your resume could be perceived from various angles, you can make more informed decisions about what to change. All feedback is AI-generated and provided for informational purposes only.',
     },
     {
         question: 'What\'s next for auth.careers?',
@@ -135,10 +135,10 @@ const AboutPage: React.FC = () => {
                                 The problem
                             </p>
                             <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
-                                Most job applicants never learn why they were rejected. Your resume passes
-                                through automated screening systems, gets glanced at by recruiters for
-                                six seconds, and disappears into a void. The feedback loop is broken,
-                                and it costs people careers.
+                                Many job seekers report receiving little or no feedback after submitting
+                                a resume. Between automated screening tools and high applicant volumes,
+                                it can be difficult to know how your application was perceived — or what
+                                you might change for next time.
                             </p>
                         </div>
                         <div>

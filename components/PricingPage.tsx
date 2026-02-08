@@ -141,7 +141,7 @@ const PricingPage: React.FC = () => {
               Our model
             </p>
             <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed max-w-lg">
-              Free products often turn you into the product. We charge a fair subscription —
+              Some free products monetize user data. We take a different approach — a fair subscription
               managed securely through Stripe — so we can protect your data, keep the lights on,
               and never sell your career history to recruiters or data brokers. Pricing may evolve
               as we grow, but our commitment to privacy won't.

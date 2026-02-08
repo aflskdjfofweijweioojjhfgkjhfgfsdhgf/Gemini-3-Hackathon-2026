@@ -98,7 +98,7 @@ const LandingPage: React.FC = () => {
                   Track your score
                 </h3>
                 <p className="text-xs text-gray-400 dark:text-gray-500 leading-relaxed">
-                  Every revision is a new data point. Track your progress and refine your resume with each iteration.
+                  Each analysis creates a new data point. Track your progress and refine your resume with each iteration.
                 </p>
               </div>
             </div>
@@ -122,7 +122,7 @@ const LandingPage: React.FC = () => {
                   </p>
                 </div>
                 <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
-                  Your career data stays yours. We generate revenue from subscriptions, never from selling your information. No recruiter access. No data brokering. Period.
+                  We're committed to keeping your career data private. Our revenue comes from subscriptions — we don't sell your information to recruiters or data brokers.
                 </p>
               </div>
               <div>

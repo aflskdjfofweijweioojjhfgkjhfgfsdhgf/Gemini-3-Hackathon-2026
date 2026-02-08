@@ -55,7 +55,7 @@ const SubscribePage: React.FC = () => {
                             <span className="text-sm text-gray-400 dark:text-gray-500">/ month</span>
                         </div>
                         <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed max-w-xs mx-auto">
-                            Unlock the full power of AI-driven resume intelligence.
+                            Access the complete suite of AI-driven resume tools.
                             Get AI-generated feedback from multiple professional perspectives,
                             track improvements over time, and sync your resumes securely to the cloud.
                         </p>
