@@ -76,18 +76,6 @@ const ConsentFlowPage: React.FC = () => {
     const isLastStep = currentStep === LEGAL_DOCUMENTS.length - 1;
     const totalSteps = LEGAL_DOCUMENTS.length;
 
-    // ── Inject Termly embed script ───────────────────────────
-
-    useEffect(() => {
-        const script = document.createElement('script');
-        script.src = 'https://app.termly.io/embed-policy.min.js';
-        script.async = true;
-        document.body.appendChild(script);
-        return () => {
-            document.body.removeChild(script);
-        };
-    }, [currentStep]);
-
     // ── Reset state on step change ───────────────────────────
 
     useEffect(() => {
@@ -194,12 +182,13 @@ const ConsentFlowPage: React.FC = () => {
                 <div
                     ref={scrollContainerRef}
                     onScroll={handleScroll}
-                    className="flex-1 min-h-[400px] max-h-[55vh] overflow-y-auto rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-6 shadow-sm"
+                    className="flex-1 min-h-[400px] max-h-[55vh] overflow-y-auto rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-sm"
                 >
-                    <div
-                        data-termly-embed
-                        data-id={currentDoc.termlyUuid}
-                        data-type="iframe"
+                    <iframe
+                        src={currentDoc.url}
+                        title={currentDoc.title}
+                        className="w-full border-0"
+                        style={{ minHeight: '55vh' }}
                     />
                 </div>
 
@@ -215,8 +204,8 @@ const ConsentFlowPage: React.FC = () => {
                     {/* Checkbox */}
                     <label
                         className={`flex items-start gap-3 p-4 rounded-xl border transition-all cursor-pointer select-none ${scrolledToBottom
-                                ? 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 hover:border-gray-400 dark:hover:border-gray-500'
-                                : 'border-gray-200 dark:border-gray-800 bg-gray-100 dark:bg-gray-900/50 opacity-50 cursor-not-allowed'
+                            ? 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 hover:border-gray-400 dark:hover:border-gray-500'
+                            : 'border-gray-200 dark:border-gray-800 bg-gray-100 dark:bg-gray-900/50 opacity-50 cursor-not-allowed'
                             }`}
                     >
                         <input
@@ -237,8 +226,8 @@ const ConsentFlowPage: React.FC = () => {
                         onClick={handleAccept}
                         disabled={!checked || saving || stepComplete}
                         className={`w-full flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl text-sm font-semibold transition-all ${checked && !saving && !stepComplete
-                                ? 'bg-gray-900 dark:bg-white text-white dark:text-gray-900 hover:bg-gray-800 dark:hover:bg-gray-100 shadow-lg shadow-gray-900/20 dark:shadow-white/10'
-                                : 'bg-gray-200 dark:bg-gray-800 text-gray-400 dark:text-gray-600 cursor-not-allowed'
+                            ? 'bg-gray-900 dark:bg-white text-white dark:text-gray-900 hover:bg-gray-800 dark:hover:bg-gray-100 shadow-lg shadow-gray-900/20 dark:shadow-white/10'
+                            : 'bg-gray-200 dark:bg-gray-800 text-gray-400 dark:text-gray-600 cursor-not-allowed'
                             }`}
                     >
                         {saving ? (
