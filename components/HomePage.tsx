@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { PERSONA_MAP } from '../ai_personas';
 import { useAuth } from '../context/AuthContext';
 import { onIndexChange } from '../services/firestoreService';
 import { Persona, ResumeIndexEntry } from '../types';

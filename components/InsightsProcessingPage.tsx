@@ -1,6 +1,7 @@
 import { AlertTriangle, ArrowLeft, CheckCircle2, Sparkles } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { PERSONA_MAP } from '../ai_personas';
 import { useAuth } from '../context/AuthContext';
 import { onNodeChange } from '../services/firestoreService';
 import { analyzeResume } from '../services/rubricService';
