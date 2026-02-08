@@ -56,8 +56,8 @@ const SubscribePage: React.FC = () => {
                         </div>
                         <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed max-w-xs mx-auto">
                             Unlock the full power of AI-driven resume intelligence.
-                            Get scored feedback from three expert personas, track improvements
-                            over time, and sync your resumes securely to the cloud.
+                            Get AI-generated feedback from multiple professional perspectives,
+                            track improvements over time, and sync your resumes securely to the cloud.
                         </p>
                     </div>
 
@@ -70,7 +70,7 @@ const SubscribePage: React.FC = () => {
                             Unlimited AI resume analysis
                         </Feature>
                         <Feature icon={<Check className="w-4 h-4" />}>
-                            HR, Hiring Manager &amp; Gemini persona feedback
+                            Multiple perspective feedback
                         </Feature>
                         <Feature icon={<Check className="w-4 h-4" />}>
                             Score tracking over time

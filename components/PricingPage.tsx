@@ -95,7 +95,7 @@ const PricingPage: React.FC = () => {
                   <PlanFeature dark>Everything in Basic</PlanFeature>
                   <PlanFeature dark>Secure cloud storage</PlanFeature>
                   <PlanFeature dark>Resume insights &amp; AI analysis</PlanFeature>
-                  <PlanFeature dark>Multiple persona feedback</PlanFeature>
+                  <PlanFeature dark>Multiple perspective feedback</PlanFeature>
                   <PlanFeature dark>Score tracking over time</PlanFeature>
                 </ul>
 

@@ -18,17 +18,17 @@ const FAQ_ITEMS: FaqItem[] = [
     {
         question: 'What is auth.careers?',
         answer:
-            'auth.careers is an AI-powered resume intelligence platform. Upload your resume and get instant, scored feedback from three distinct AI personas — an HR screener, a hiring manager, and a technical reviewer — all powered by Google\'s latest Gemini models through Firebase AI Logic. Each persona evaluates your resume the way a real person in that role would, giving you a complete picture of how your application reads before you hit submit.',
+            'auth.careers is an AI-powered resume intelligence platform. Upload your resume and receive AI-generated feedback from multiple professional perspectives — all powered by Google AI. The platform is designed to help you consider how your application may read to different audiences before you submit it. All outputs are generated for informational and assistance purposes only.',
     },
     {
         question: 'Why was this built?',
         answer:
-            'auth.careers was created for the Gemini 3 Hackathon — a global competition hosted by Google DeepMind with a $100,000 prize pool. We wanted to build something that demonstrates the power of Gemini\'s reasoning capabilities in a way that genuinely helps people. Job hunting is stressful, and most applicants never learn why they were rejected. We wanted to change that. But winning the hackathon is just the beginning — we\'re building auth.careers to be a real, lasting product that helps job seekers take control of their career narrative.',
+            'auth.careers was created for the Gemini 3 Hackathon — a global competition hosted by Google DeepMind with a $100,000 prize pool. We wanted to build something that genuinely helps people. Job hunting is stressful, and most applicants never learn why they were passed over. We wanted to help close that feedback gap. But the hackathon is just the beginning — we\'re building auth.careers to be a lasting tool that helps job seekers refine how they present themselves.',
     },
     {
         question: 'How does the AI analysis work?',
         answer:
-            'When you run an analysis, your resume is evaluated through Firebase AI Logic Server using structured prompt templates built on Google\'s Gemini model family. Each persona uses a different evaluation rubric: the HR persona focuses on format, keywords, and ATS compatibility; the Hiring Manager persona looks at relevance, impact, and career narrative; and the Gemini persona provides a holistic technical assessment. You get a score out of 100 from each, plus specific line-by-line suggestions.',
+            'When you run an analysis, your resume is processed using Google AI to generate feedback from multiple professional perspectives. Each perspective considers different aspects of your resume. You receive a score and suggestions to consider — all generated for informational purposes and not a guarantee of any particular outcome. We recommend reviewing all suggestions carefully and using your own judgment before making changes.',
     },
     {
         question: 'Is my data safe?',
@@ -38,22 +38,22 @@ const FAQ_ITEMS: FaqItem[] = [
     {
         question: 'What technologies power this?',
         answer:
-            'The frontend is built with React, TypeScript, and Tailwind CSS. The backend uses the latest Firebase products — Authentication, Firestore, Cloud Storage, and Firebase AI Logic Server with structured prompt templates — to integrate Google\'s Gemini models for real-world resume analysis. Subscriptions and payments are managed by Stripe. We\'re using cutting-edge Google and Firebase products designed for production AI applications.',
+            'The platform is built with React and TypeScript, backed by Google Firebase for authentication, data storage, and AI capabilities. Payments are managed securely through Stripe.',
     },
     {
         question: 'Is it free?',
         answer:
-            'The Basic tier is free for a limited time — you can upload and edit one resume with our Markdown editor. The Pro tier adds cloud sync, unlimited resumes, AI insights from multiple personas, and score tracking over time. All pricing is subject to change as we continue to develop the platform. No credit card required to start.',
+            'The Basic tier is free for a limited time — you can upload and edit one resume with our Markdown editor. The Pro tier adds cloud sync, unlimited resumes, AI insights from multiple perspectives, and score tracking over time. All pricing is subject to change as we continue to develop the platform. No credit card required to start.',
     },
     {
         question: 'What makes this different from other resume tools?',
         answer:
-            'Most resume tools give you a single score or a list of keywords to add. auth.careers gives you perspective — literally three different perspectives. An HR screener sees your resume differently than a hiring manager, and both see it differently than a technical reviewer. By showing you all three viewpoints simultaneously, you can make targeted improvements that work across the entire hiring pipeline.',
+            'Most resume tools give you a single score or a list of keywords. auth.careers is designed to offer multiple perspectives — because different readers may focus on different things. By considering how your resume could be perceived from various angles, you can make more informed decisions about what to change. All feedback is AI-generated and provided for informational purposes only.',
     },
     {
         question: 'What\'s next for auth.careers?',
         answer:
-            'This is just the beginning. We\'re building auth.careers to grow well beyond the hackathon. Our roadmap includes job description matching, cover letter generation, interview prep powered by Gemini, and deeper analytics on how your resume improves over time. We\'re committed to making this the most useful career tool available — and we\'re just getting started.',
+            'This is just the beginning. We\'re building auth.careers to grow well beyond the hackathon. Our roadmap includes additional features designed to help with various aspects of the job search process. We\'re committed to making auth.careers as useful as possible — and we\'re just getting started.',
     },
 ];
 
@@ -116,8 +116,8 @@ const AboutPage: React.FC = () => {
                             Built for the Gemini era.
                         </h1>
                         <p className="text-lg text-gray-500 dark:text-gray-400 max-w-xl leading-relaxed">
-                            {APP_NAME} is a resume intelligence platform that uses Google's most
-                            capable AI to show you how your resume reads — before you click apply.
+                            {APP_NAME} is a resume intelligence platform powered by Google AI,
+                            designed to help you consider how your resume may be perceived — before you apply.
                         </p>
                     </div>
                 </section>
@@ -146,11 +146,10 @@ const AboutPage: React.FC = () => {
                                 Our approach
                             </p>
                             <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
-                                We built three AI personas — HR Screener, Hiring Manager, and Gemini —
-                                powered by Firebase AI Logic Server with structured prompt templates
-                                running on Google's latest Gemini models. Upload once, get three scored
-                                perspectives with specific, actionable line-by-line feedback. Iterate
-                                until it's bulletproof. And this is just the beginning.
+                                We built a platform that uses Google AI to analyze your resume from
+                                multiple professional perspectives. Upload once, receive AI-generated
+                                feedback designed to help you identify potential areas for improvement.
+                                Refine and iterate at your own pace. And this is just the beginning.
                             </p>
                         </div>
                     </div>
@@ -213,7 +212,7 @@ const AboutPage: React.FC = () => {
                         </p>
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-6">
                             {[
-                                { name: 'Firebase AI Logic', desc: 'Server prompt templates' },
+                                { name: 'Google AI', desc: 'AI-powered analysis' },
                                 { name: 'Gemini Models', desc: 'Latest model family' },
                                 { name: 'Firebase', desc: 'Auth, Firestore, Storage' },
                                 { name: 'React + Vite', desc: 'TypeScript frontend' },

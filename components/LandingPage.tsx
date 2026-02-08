@@ -30,7 +30,7 @@ const LandingPage: React.FC = () => {
               <span className="text-gray-300 dark:text-gray-600">seen through their eyes.</span>
             </h1>
             <p className="text-lg text-gray-500 dark:text-gray-400 max-w-xl leading-relaxed mb-10">
-              Upload once. Get instant feedback from three AI personas — HR screener, hiring manager, and technical reviewer. Know exactly how your resume reads before you click apply.
+              Upload once. Get AI-generated feedback from multiple professional perspectives — designed to help you understand how your resume may be perceived before you apply.
             </p>
             <div className="flex items-center gap-4">
               <Link
@@ -72,7 +72,7 @@ const LandingPage: React.FC = () => {
                   Upload your resume
                 </h3>
                 <p className="text-xs text-gray-400 dark:text-gray-500 leading-relaxed">
-                  PDF or paste. We parse it into structured data and render it as clean Markdown — editable, portable, yours.
+                  PDF or paste. Your resume is converted to clean Markdown — editable, portable, yours.
                 </p>
               </div>
 
@@ -85,7 +85,7 @@ const LandingPage: React.FC = () => {
                   Run an analysis
                 </h3>
                 <p className="text-xs text-gray-400 dark:text-gray-500 leading-relaxed">
-                  Choose a persona — HR, Hiring Manager, or Gemini — and get scored feedback with specific, actionable suggestions.
+                  Choose a perspective and receive AI-generated feedback with suggestions to consider for improving your resume.
                 </p>
               </div>
 
@@ -98,7 +98,7 @@ const LandingPage: React.FC = () => {
                   Track your score
                 </h3>
                 <p className="text-xs text-gray-400 dark:text-gray-500 leading-relaxed">
-                  Every revision is a new data point. Watch your resume get sharper with each iteration until it's bulletproof.
+                  Every revision is a new data point. Track your progress and refine your resume with each iteration.
                 </p>
               </div>
             </div>
@@ -133,7 +133,7 @@ const LandingPage: React.FC = () => {
                   </p>
                 </div>
                 <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
-                  Powered by Google's most capable AI. Each persona uses carefully tuned prompts to evaluate your resume the way a real person in that role would.
+                  Powered by Google's latest AI technology. Our platform generates analysis and feedback for informational purposes — helping you consider your resume from angles you may not have explored.
                 </p>
               </div>
             </div>

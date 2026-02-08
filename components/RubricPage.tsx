@@ -25,7 +25,7 @@ import PersonaSelector from './PersonaSelector';
 import PromptKnobsControl from './PromptKnobsControl';
 
 /**
- * RubricPage - Resume analysis engine with multi-persona feedback.
+ * RubricPage - Resume analysis engine with multi-perspective feedback.
  * Uses realtime Firestore listeners so the activity feed, feedback, and
  * resume data update automatically without manual polling.
  */

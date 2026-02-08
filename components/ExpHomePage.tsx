@@ -18,7 +18,7 @@ const ExpHomePage: React.FC = () => {
         {
             icon: Sparkles,
             title: 'AI Analysis',
-            description: 'Get AI-powered feedback on your resume with persona-based rubrics.',
+            description: 'Get AI-powered feedback on your resume from multiple perspectives.',
             link: '/exp/dashboard',
             linkText: 'Start Analysis',
         },
