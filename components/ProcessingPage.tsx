@@ -28,29 +28,29 @@ function buildResumeData(
         id: uuidv4(),
         person: {
             '@type': 'Person',
-            name: structured.about.name || fileName?.replace(/\.[^.]+$/, '') || detectedName || 'Unknown',
-            email: structured.contactPoints.find(c => c.contactType === 'email')?.email ?? null,
-            telephone: structured.contactPoints.find(c => c.contactType === 'phone')?.telephone ?? null,
-            url: structured.socialProfiles[0]?.url ?? null,
+            name: structured.about?.name || fileName?.replace(/\.[^.]+$/, '') || detectedName || 'Unknown',
+            email: (structured.contactPoints ?? []).find(c => c.contactType === 'email')?.email ?? null,
+            telephone: (structured.contactPoints ?? []).find(c => c.contactType === 'phone')?.telephone ?? null,
+            url: (structured.socialProfiles ?? [])[0]?.url ?? null,
             address: structured.address ? {
                 '@type': 'PostalAddress',
                 addressLocality: structured.address.addressLocality ?? null,
                 addressRegion: structured.address.addressRegion ?? null,
                 addressCountry: structured.address.addressCountry ?? null,
             } : null,
-            sameAs: structured.socialProfiles.map(p => p.url),
-            summary: structured.about.description ?? null,
+            sameAs: (structured.socialProfiles ?? []).map(p => p.url),
+            summary: structured.about?.description ?? null,
         },
-        workExperience: structured.workExperience.map(job => ({
+        workExperience: (structured.workExperience ?? []).map(job => ({
             '@type': 'EmployeeRole' as const,
-            roleName: job.roleName,
-            startDate: job.startDate,
+            roleName: job.roleName ?? 'Unknown Role',
+            startDate: job.startDate ?? '',
             endDate: job.endDate ?? null,
             worksFor: {
                 '@type': 'Organization' as const,
-                name: job.memberOf.name,
-                url: job.memberOf.url ?? null,
-                location: job.memberOf.location ? {
+                name: job.memberOf?.name ?? 'Unknown Organization',
+                url: job.memberOf?.url ?? null,
+                location: job.memberOf?.location ? {
                     '@type': 'Place' as const,
                     address: job.memberOf.location.address ? {
                         '@type': 'PostalAddress' as const,
@@ -61,20 +61,20 @@ function buildResumeData(
                 } : null,
             },
             description: job.description ?? null,
-            responsibilities: job.responsibilities,
-            keywords: job.keywords,
+            responsibilities: job.responsibilities ?? [],
+            keywords: job.keywords ?? [],
             employmentType: job.employmentType ?? null,
             workLocationType: job.workLocationType ?? null,
         })),
-        education: structured.education.map(edu => ({
-            institution: edu.recognizedBy.name,
+        education: (structured.education ?? []).map(edu => ({
+            institution: edu.recognizedBy?.name ?? 'Unknown Institution',
             degree: edu.credentialCategory ?? null,
             field: edu.about ?? null,
             graduationDate: edu.dateCreated ?? null,
         })),
-        skills: structured.skills.map(s => s.name),
-        certifications: structured.certifications.map(c => c.name),
-        warnings: structured.warnings,
+        skills: (structured.skills ?? []).map(s => s.name),
+        certifications: (structured.certifications ?? []).map(c => c.name),
+        warnings: structured.warnings ?? [],
     };
 }
 
@@ -88,8 +88,8 @@ function buildMarkdown(structured: StructuredResumeResponse): string {
     const lines: string[] = [];
 
     // Header — person identity
-    const a = structured.about;
-    lines.push(`# ${a.name}`);
+    const a = structured.about ?? { name: 'Unknown', jobTitle: '', description: '' };
+    lines.push(`# ${a.name || 'Unknown'}`);
     if (a.jobTitle) lines.push(`**${a.jobTitle}**`);
     if (a.description) {
         lines.push('');
@@ -98,7 +98,7 @@ function buildMarkdown(structured: StructuredResumeResponse): string {
 
     // Contact info
     const contactParts: string[] = [];
-    for (const cp of structured.contactPoints) {
+    for (const cp of structured.contactPoints ?? []) {
         if (cp.contactType === 'email' && cp.email) contactParts.push(cp.email);
         if (cp.contactType === 'phone' && cp.telephone) contactParts.push(cp.telephone);
     }
@@ -114,37 +114,37 @@ function buildMarkdown(structured: StructuredResumeResponse): string {
     }
 
     // Social profiles
-    if (structured.socialProfiles.length > 0) {
-        const profileLinks = structured.socialProfiles
-            .map(p => `[${p.platform}](${p.url})`)
+    if ((structured.socialProfiles ?? []).length > 0) {
+        const profileLinks = (structured.socialProfiles ?? [])
+            .map(p => `[${p.platform ?? 'Link'}](${p.url})`)
             .join(' · ');
         lines.push(profileLinks);
     }
 
     // Work Experience
-    if (structured.workExperience.length > 0) {
+    if ((structured.workExperience ?? []).length > 0) {
         lines.push('');
         lines.push('## Experience');
-        for (const job of structured.workExperience) {
+        for (const job of structured.workExperience ?? []) {
             lines.push('');
-            lines.push(`### ${job.roleName} — ${job.memberOf.name}`);
-            const dateRange = job.endDate ? `${job.startDate} – ${job.endDate}` : `${job.startDate} – Present`;
-            lines.push(`*${dateRange}*`);
+            lines.push(`### ${job.roleName ?? 'Role'} — ${job.memberOf?.name ?? 'Organization'}`);
+            const dateRange = job.endDate ? `${job.startDate ?? ''} – ${job.endDate}` : `${job.startDate ?? ''} – Present`;
+            if (dateRange.trim()) lines.push(`*${dateRange}*`);
             if (job.description) lines.push(job.description);
-            for (const bullet of [...job.responsibilities, ...job.achievements]) {
+            for (const bullet of [...(job.responsibilities ?? []), ...(job.achievements ?? [])]) {
                 lines.push(`- ${bullet}`);
             }
         }
     }
 
     // Education
-    if (structured.education.length > 0) {
+    if ((structured.education ?? []).length > 0) {
         lines.push('');
         lines.push('## Education');
-        for (const edu of structured.education) {
+        for (const edu of structured.education ?? []) {
             lines.push('');
             const degreeLine = [edu.credentialCategory, edu.about].filter(Boolean).join(' in ');
-            lines.push(`### ${degreeLine || edu.name} — ${edu.recognizedBy.name}`);
+            lines.push(`### ${degreeLine || edu.name || 'Degree'} — ${edu.recognizedBy?.name ?? 'Institution'}`);
             if (edu.dateCreated) lines.push(`*${edu.dateCreated}*`);
             if (edu.gpa) lines.push(`GPA: ${edu.gpa}`);
             if (edu.honors) lines.push(`Honors: ${edu.honors}`);
@@ -152,12 +152,12 @@ function buildMarkdown(structured: StructuredResumeResponse): string {
     }
 
     // Skills
-    if (structured.skills.length > 0) {
+    if ((structured.skills ?? []).length > 0) {
         lines.push('');
         lines.push('## Skills');
         // Group by category
         const byCategory = new Map<string, string[]>();
-        for (const skill of structured.skills) {
+        for (const skill of structured.skills ?? []) {
             const cat = skill.termCode || 'Other';
             if (!byCategory.has(cat)) byCategory.set(cat, []);
             byCategory.get(cat)!.push(skill.name);
@@ -168,10 +168,10 @@ function buildMarkdown(structured: StructuredResumeResponse): string {
     }
 
     // Certifications
-    if (structured.certifications.length > 0) {
+    if ((structured.certifications ?? []).length > 0) {
         lines.push('');
         lines.push('## Certifications');
-        for (const cert of structured.certifications) {
+        for (const cert of structured.certifications ?? []) {
             const parts = [cert.name];
             if (cert.recognizedBy?.name) parts.push(`(${cert.recognizedBy.name})`);
             if (cert.validFrom) parts.push(`— ${cert.validFrom}`);
@@ -180,10 +180,10 @@ function buildMarkdown(structured: StructuredResumeResponse): string {
     }
 
     // Projects
-    if (structured.projects.length > 0) {
+    if ((structured.projects ?? []).length > 0) {
         lines.push('');
         lines.push('## Projects');
-        for (const project of structured.projects) {
+        for (const project of structured.projects ?? []) {
             lines.push('');
             lines.push(`### ${project.name}`);
             if (project.description) lines.push(project.description);
@@ -192,23 +192,23 @@ function buildMarkdown(structured: StructuredResumeResponse): string {
     }
 
     // Volunteering
-    if (structured.volunteering.length > 0) {
+    if ((structured.volunteering ?? []).length > 0) {
         lines.push('');
         lines.push('## Volunteering');
-        for (const vol of structured.volunteering) {
+        for (const vol of structured.volunteering ?? []) {
             lines.push('');
-            lines.push(`### ${vol.roleName} — ${vol.memberOf.name}`);
-            for (const bullet of [...vol.responsibilities, ...vol.achievements]) {
+            lines.push(`### ${vol.roleName ?? 'Role'} — ${vol.memberOf?.name ?? 'Organization'}`);
+            for (const bullet of [...(vol.responsibilities ?? []), ...(vol.achievements ?? [])]) {
                 lines.push(`- ${bullet}`);
             }
         }
     }
 
     // Awards
-    if (structured.awards.length > 0) {
+    if ((structured.awards ?? []).length > 0) {
         lines.push('');
         lines.push('## Awards');
-        for (const award of structured.awards) {
+        for (const award of structured.awards ?? []) {
             const parts = [award.name];
             if (award.awardedBy?.name) parts.push(`— ${award.awardedBy.name}`);
             if (award.dateAwarded) parts.push(`(${award.dateAwarded})`);
@@ -217,19 +217,19 @@ function buildMarkdown(structured: StructuredResumeResponse): string {
     }
 
     // Languages
-    if (structured.languages.length > 0) {
+    if ((structured.languages ?? []).length > 0) {
         lines.push('');
         lines.push('## Languages');
-        for (const lang of structured.languages) {
-            lines.push(`- ${lang.language}: ${lang.proficiency}${lang.isNative ? ' (native)' : ''}`);
+        for (const lang of structured.languages ?? []) {
+            lines.push(`- ${lang.language ?? 'Unknown'}: ${lang.proficiency ?? 'Unspecified'}${lang.isNative ? ' (native)' : ''}`);
         }
     }
 
     // Publications
-    if (structured.publications.length > 0) {
+    if ((structured.publications ?? []).length > 0) {
         lines.push('');
         lines.push('## Publications');
-        for (const pub of structured.publications) {
+        for (const pub of structured.publications ?? []) {
             const parts = [pub.headline];
             if (pub.publisher?.name) parts.push(`— ${pub.publisher.name}`);
             if (pub.datePublished) parts.push(`(${pub.datePublished})`);
