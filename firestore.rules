@@ -69,7 +69,7 @@ service cloud.firestore {
         // Owner can create a new consent record
         allow create: if isOwner(userId)
           && isString(request.resource.data.documentType)
-          && isNumber(request.resource.data.acceptedAt);
+          && isString(request.resource.data.acceptedAt);
 
         // Consent records are immutable — no updates or deletes
         allow update: if false;
