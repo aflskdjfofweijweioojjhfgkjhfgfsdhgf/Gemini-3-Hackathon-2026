@@ -161,6 +161,24 @@ function extractChildren(node: ResumeNodeType): ResumeChildItem[] {
     return items;
 }
 
+/**
+ * Scans all loaded resume nodes and returns the set of section block keys
+ * that have at least one data item across any resume.
+ *
+ * Used by FlowPage to auto-show only the section blocks that are relevant
+ * to the resumes currently in the flow.
+ */
+export function getAvailableSections(nodes: ResumeNodeType[]): Set<string> {
+    const available = new Set<string>();
+    for (const node of nodes) {
+        const children = extractChildren(node);
+        for (const child of children) {
+            available.add(child.sectionKey);
+        }
+    }
+    return available;
+}
+
 // ── Custom node data interfaces ─────────────────────────────
 
 interface FlowNodeData extends Record<string, unknown> {

@@ -9,7 +9,7 @@ import {
     updateFlowTitle,
 } from '../services/firestoreService';
 import { FlowDoc, ResumeIndexEntry, ResumeNode } from '../types';
-import FlowCanvas, { SECTION_BLOCKS } from './FlowCanvas';
+import FlowCanvas, { getAvailableSections, SECTION_BLOCKS } from './FlowCanvas';
 
 /** Debounce delay for auto-saving the title (ms). */
 const SAVE_DELAY = 800;
@@ -34,9 +34,10 @@ const FlowPage: React.FC = () => {
     const [error, setError] = useState<string | null>(null);
 
     // ── Filter state ─────────────────────────────────────────
-    const [activeFilters, setActiveFilters] = useState<Set<string>>(
-        () => new Set(SECTION_BLOCKS.map(b => b.key))
-    );
+    /** Sections that actually have data in at least one resume. */
+    const [availableSections, setAvailableSections] = useState<Set<string>>(new Set());
+    /** Active filter chips — initialised to match available sections after load. */
+    const [activeFilters, setActiveFilters] = useState<Set<string>>(new Set());
 
     const toggleFilter = useCallback((key: string) => {
         setActiveFilters(prev => {
@@ -75,7 +76,13 @@ const FlowPage: React.FC = () => {
                         getNodeShallow(currentUser.uid, id)
                     )
                 );
-                setFullNodes(nodes.filter(Boolean) as ResumeNode[]);
+                const validNodes = nodes.filter(Boolean) as ResumeNode[];
+                setFullNodes(validNodes);
+
+                // Auto-filter: only show section blocks that have actual data
+                const available = getAvailableSections(validNodes);
+                setAvailableSections(available);
+                setActiveFilters(new Set(available));
             } else {
                 setError('Flow not found.');
             }
@@ -166,7 +173,7 @@ const FlowPage: React.FC = () => {
                     <span className="text-[10px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider mr-2 shrink-0">
                         Filter
                     </span>
-                    {SECTION_BLOCKS.map(block => {
+                    {SECTION_BLOCKS.filter(b => availableSections.has(b.key)).map(block => {
                         const Icon = block.icon;
                         const active = activeFilters.has(block.key);
                         return (
