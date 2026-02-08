@@ -31,6 +31,11 @@ service cloud.firestore {
       return field is number;
     }
 
+    /// Returns true if a field exists and is a list.
+    function isList(field) {
+      return field is list;
+    }
+
     // ──────────────────────────────────────────────────────────
     // User profile
     // ──────────────────────────────────────────────────────────
@@ -48,8 +53,8 @@ service cloud.firestore {
         && request.resource.data.subscription.plan == 'basic';
 
       // UPDATE: owner can update non-subscription profile fields
-      // (displayName, email). Subscription fields are immutable from
-      // the client — only the Cloud Function admin SDK can change them.
+      // (displayName, email, ageVerified). Subscription fields are
+      // immutable from the client — only Cloud Functions can change them.
       allow update: if isOwner(userId)
         && request.resource.data.uid == resource.data.uid
         && request.resource.data.createdAt == resource.data.createdAt
@@ -90,10 +95,14 @@ service cloud.firestore {
         allow create: if isOwner(userId)
           && isString(request.resource.data.id)
           && isString(request.resource.data.uid)
+          && uidMatchesAuth()
           && isNumber(request.resource.data.createdAt)
           && isNumber(request.resource.data.updatedAt);
 
-        allow update: if isOwner(userId);
+        allow update: if isOwner(userId)
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.createdAt == resource.data.createdAt;
 
         allow delete: if isOwner(userId);
       }
@@ -199,6 +208,42 @@ service cloud.firestore {
 
           allow delete: if isOwner(userId);
         }
+      }
+
+      // ────────────────────────────────────────────────────────
+      // Flows (multi-resume flow documents)
+      // ────────────────────────────────────────────────────────
+
+      match /flows/{flowId} {
+        // READ: only the owner can read their flows
+        allow read: if isOwner(userId);
+
+        // CREATE: owner only, uid must match, required fields
+        // must be present and correctly typed
+        allow create: if isOwner(userId)
+          && uidMatchesAuth()
+          && isString(request.resource.data.id)
+          && isString(request.resource.data.title)
+          // sourceResumeIds must be a non-empty list, capped at 50
+          && isList(request.resource.data.sourceResumeIds)
+          && request.resource.data.sourceResumeIds.size() > 0
+          && request.resource.data.sourceResumeIds.size() <= 50
+          && isNumber(request.resource.data.createdAt)
+          && isNumber(request.resource.data.updatedAt);
+
+        // UPDATE: owner only, cannot change uid/id after creation
+        allow update: if isOwner(userId)
+          && uidMatchesAuth()
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.createdAt == resource.data.createdAt
+          // sourceResumeIds guard on update too
+          && isList(request.resource.data.sourceResumeIds)
+          && request.resource.data.sourceResumeIds.size() > 0
+          && request.resource.data.sourceResumeIds.size() <= 50;
+
+        // DELETE: owner only
+        allow delete: if isOwner(userId);
       }
     }
 
