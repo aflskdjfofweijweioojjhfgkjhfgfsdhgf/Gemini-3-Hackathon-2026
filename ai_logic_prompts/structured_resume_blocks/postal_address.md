@@ -1,0 +1,1 @@
+📍 {{#streetAddress}}{{streetAddress}}, {{/streetAddress}}{{addressLocality}}{{#addressRegion}}, {{addressRegion}}{{/addressRegion}}{{#postalCode}} {{postalCode}}{{/postalCode}}{{#addressCountry}}, {{addressCountry}}{{/addressCountry}}

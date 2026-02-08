@@ -1,0 +1,1 @@
+- **{{headline}}**{{#publisher}} · {{publisher.name}}{{/publisher}}{{#datePublished}} · {{datePublished}}{{/datePublished}}{{#publicationType}} · {{publicationType}}{{/publicationType}}{{#coAuthors}} · Co-authors: {{#each coAuthors}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}{{/coAuthors}}{{#url}} · [Link]({{url}}){{/url}}{{#doi}} · DOI: {{doi}}{{/doi}}

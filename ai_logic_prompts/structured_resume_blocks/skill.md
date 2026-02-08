@@ -1,0 +1,1 @@
+- **{{name}}** · {{termCode}}{{#proficiencyLevel}} · {{proficiencyLevel}}{{/proficiencyLevel}}{{#yearsOfExperience}} · {{yearsOfExperience}} yrs{{/yearsOfExperience}}

@@ -5,8 +5,241 @@ import { v4 as uuidv4 } from 'uuid';
 import { useAuth } from '../context/AuthContext';
 import { createRoot } from '../services/branchService';
 import { extractRawText } from '../services/rawTextService';
+import { parseStructuredResume, type StructuredResumeResponse } from '../services/structuredResumeService';
 import type { ResumeData } from '../types';
 import ActivityFeed, { ActivityStep } from './ActivityFeed';
+
+/**
+ * Converts structured resume AI output into the existing ResumeData schema
+ * used by Firestore and the editor.
+ *
+ * Maps structured blocks to the simpler Schema.org-aligned types that the
+ * rest of the app expects. This is a lossy conversion — the full structured
+ * response should be preserved separately for future use.
+ */
+function buildResumeData(
+    structured: StructuredResumeResponse,
+    fileName?: string,
+    detectedName?: string
+): ResumeData {
+    return {
+        '@context': 'https://schema.org',
+        '@type': 'Person',
+        id: uuidv4(),
+        person: {
+            '@type': 'Person',
+            name: structured.about.name || fileName?.replace(/\.[^.]+$/, '') || detectedName || 'Unknown',
+            email: structured.contactPoints.find(c => c.contactType === 'email')?.email ?? null,
+            telephone: structured.contactPoints.find(c => c.contactType === 'phone')?.telephone ?? null,
+            url: structured.socialProfiles[0]?.url ?? null,
+            address: structured.address ? {
+                '@type': 'PostalAddress',
+                addressLocality: structured.address.addressLocality ?? null,
+                addressRegion: structured.address.addressRegion ?? null,
+                addressCountry: structured.address.addressCountry ?? null,
+            } : null,
+            sameAs: structured.socialProfiles.map(p => p.url),
+            summary: structured.about.description ?? null,
+        },
+        workExperience: structured.workExperience.map(job => ({
+            '@type': 'EmployeeRole' as const,
+            roleName: job.roleName,
+            startDate: job.startDate,
+            endDate: job.endDate ?? null,
+            worksFor: {
+                '@type': 'Organization' as const,
+                name: job.memberOf.name,
+                url: job.memberOf.url ?? null,
+                location: job.memberOf.location ? {
+                    '@type': 'Place' as const,
+                    address: job.memberOf.location.address ? {
+                        '@type': 'PostalAddress' as const,
+                        addressLocality: job.memberOf.location.address.addressLocality ?? null,
+                        addressRegion: job.memberOf.location.address.addressRegion ?? null,
+                        addressCountry: job.memberOf.location.address.addressCountry ?? null,
+                    } : null,
+                } : null,
+            },
+            description: job.description ?? null,
+            responsibilities: job.responsibilities,
+            keywords: job.keywords,
+            employmentType: job.employmentType ?? null,
+            workLocationType: job.workLocationType ?? null,
+        })),
+        education: structured.education.map(edu => ({
+            institution: edu.recognizedBy.name,
+            degree: edu.credentialCategory ?? null,
+            field: edu.about ?? null,
+            graduationDate: edu.dateCreated ?? null,
+        })),
+        skills: structured.skills.map(s => s.name),
+        certifications: structured.certifications.map(c => c.name),
+        warnings: structured.warnings,
+    };
+}
+
+/**
+ * Builds a human-readable markdown document from structured resume blocks.
+ *
+ * Follows the layout defined in structured_resume.md — sections appear
+ * in standard resume order with proper markdown headings and formatting.
+ */
+function buildMarkdown(structured: StructuredResumeResponse): string {
+    const lines: string[] = [];
+
+    // Header — person identity
+    const a = structured.about;
+    lines.push(`# ${a.name}`);
+    if (a.jobTitle) lines.push(`**${a.jobTitle}**`);
+    if (a.description) {
+        lines.push('');
+        lines.push(a.description);
+    }
+
+    // Contact info
+    const contactParts: string[] = [];
+    for (const cp of structured.contactPoints) {
+        if (cp.contactType === 'email' && cp.email) contactParts.push(cp.email);
+        if (cp.contactType === 'phone' && cp.telephone) contactParts.push(cp.telephone);
+    }
+    if (structured.address) {
+        const addr = structured.address;
+        const loc = [addr.addressLocality, addr.addressRegion, addr.addressCountry]
+            .filter(Boolean).join(', ');
+        if (loc) contactParts.push(loc);
+    }
+    if (contactParts.length > 0) {
+        lines.push('');
+        lines.push(contactParts.join(' | '));
+    }
+
+    // Social profiles
+    if (structured.socialProfiles.length > 0) {
+        const profileLinks = structured.socialProfiles
+            .map(p => `[${p.platform}](${p.url})`)
+            .join(' · ');
+        lines.push(profileLinks);
+    }
+
+    // Work Experience
+    if (structured.workExperience.length > 0) {
+        lines.push('');
+        lines.push('## Experience');
+        for (const job of structured.workExperience) {
+            lines.push('');
+            lines.push(`### ${job.roleName} — ${job.memberOf.name}`);
+            const dateRange = job.endDate ? `${job.startDate} – ${job.endDate}` : `${job.startDate} – Present`;
+            lines.push(`*${dateRange}*`);
+            if (job.description) lines.push(job.description);
+            for (const bullet of [...job.responsibilities, ...job.achievements]) {
+                lines.push(`- ${bullet}`);
+            }
+        }
+    }
+
+    // Education
+    if (structured.education.length > 0) {
+        lines.push('');
+        lines.push('## Education');
+        for (const edu of structured.education) {
+            lines.push('');
+            const degreeLine = [edu.credentialCategory, edu.about].filter(Boolean).join(' in ');
+            lines.push(`### ${degreeLine || edu.name} — ${edu.recognizedBy.name}`);
+            if (edu.dateCreated) lines.push(`*${edu.dateCreated}*`);
+            if (edu.gpa) lines.push(`GPA: ${edu.gpa}`);
+            if (edu.honors) lines.push(`Honors: ${edu.honors}`);
+        }
+    }
+
+    // Skills
+    if (structured.skills.length > 0) {
+        lines.push('');
+        lines.push('## Skills');
+        // Group by category
+        const byCategory = new Map<string, string[]>();
+        for (const skill of structured.skills) {
+            const cat = skill.termCode || 'Other';
+            if (!byCategory.has(cat)) byCategory.set(cat, []);
+            byCategory.get(cat)!.push(skill.name);
+        }
+        for (const [category, skills] of byCategory) {
+            lines.push(`**${category}:** ${skills.join(', ')}`);
+        }
+    }
+
+    // Certifications
+    if (structured.certifications.length > 0) {
+        lines.push('');
+        lines.push('## Certifications');
+        for (const cert of structured.certifications) {
+            const parts = [cert.name];
+            if (cert.recognizedBy?.name) parts.push(`(${cert.recognizedBy.name})`);
+            if (cert.validFrom) parts.push(`— ${cert.validFrom}`);
+            lines.push(`- ${parts.join(' ')}`);
+        }
+    }
+
+    // Projects
+    if (structured.projects.length > 0) {
+        lines.push('');
+        lines.push('## Projects');
+        for (const project of structured.projects) {
+            lines.push('');
+            lines.push(`### ${project.name}`);
+            if (project.description) lines.push(project.description);
+            if (project.url) lines.push(`[Link](${project.url})`);
+        }
+    }
+
+    // Volunteering
+    if (structured.volunteering.length > 0) {
+        lines.push('');
+        lines.push('## Volunteering');
+        for (const vol of structured.volunteering) {
+            lines.push('');
+            lines.push(`### ${vol.roleName} — ${vol.memberOf.name}`);
+            for (const bullet of [...vol.responsibilities, ...vol.achievements]) {
+                lines.push(`- ${bullet}`);
+            }
+        }
+    }
+
+    // Awards
+    if (structured.awards.length > 0) {
+        lines.push('');
+        lines.push('## Awards');
+        for (const award of structured.awards) {
+            const parts = [award.name];
+            if (award.awardedBy?.name) parts.push(`— ${award.awardedBy.name}`);
+            if (award.dateAwarded) parts.push(`(${award.dateAwarded})`);
+            lines.push(`- ${parts.join(' ')}`);
+        }
+    }
+
+    // Languages
+    if (structured.languages.length > 0) {
+        lines.push('');
+        lines.push('## Languages');
+        for (const lang of structured.languages) {
+            lines.push(`- ${lang.language}: ${lang.proficiency}${lang.isNative ? ' (native)' : ''}`);
+        }
+    }
+
+    // Publications
+    if (structured.publications.length > 0) {
+        lines.push('');
+        lines.push('## Publications');
+        for (const pub of structured.publications) {
+            const parts = [pub.headline];
+            if (pub.publisher?.name) parts.push(`— ${pub.publisher.name}`);
+            if (pub.datePublished) parts.push(`(${pub.datePublished})`);
+            lines.push(`- ${parts.join(' ')}`);
+        }
+    }
+
+    lines.push('');
+    return lines.join('\n');
+}
 
 /** Shape of the route state passed from UploadPage. */
 interface ProcessingState {
@@ -92,48 +325,49 @@ const ProcessingPage: React.FC = () => {
                     timestamp: new Date().toLocaleTimeString(),
                     detail: `${rawTextSnapshot.lineCount} lines extracted`,
                 },
-                { id: '3', label: 'Assigning line references', status: 'active' },
+                { id: '3', label: 'Structuring resume data', status: 'active' },
             ]);
 
-            // Step 3: Line numbering is already done client-side in extractRawText
-            // Brief visual pause so the user sees this step
-            await delay(400);
+            // Step 3: Parse raw lines into structured JSON Resume Language
+            const structuredResume = await parseStructuredResume(rawTextSnapshot);
 
             setSteps(prev => [
                 ...prev.slice(0, 2),
                 {
                     id: '3',
-                    label: 'Line references assigned',
+                    label: 'Resume structured',
                     status: 'complete',
                     timestamp: new Date().toLocaleTimeString(),
-                    detail: `${rawTextSnapshot.numberedLines.length} numbered lines`,
+                    detail: `${structuredResume.workExperience.length} jobs, ${structuredResume.education.length} education, ${structuredResume.skills.length} skills`,
                 },
-                { id: '4', label: 'Saving to your library', status: 'active' },
+                { id: '4', label: 'Rendering markdown', status: 'active' },
             ]);
 
-            // Step 4: Save to Firestore as the resume base
-            const uid = currentUser?.uid || 'anonymous';
+            // Step 4: Build ResumeData and markdown from structured blocks
+            const resumeData = buildResumeData(structuredResume, input.fileName, detectedName);
+            const markdown = buildMarkdown(structuredResume);
 
-            // Minimal ResumeData placeholder — structured parsing is a future step
-            const placeholderData: ResumeData = {
-                '@context': 'https://schema.org',
-                '@type': 'Person',
-                id: uuidv4(),
-                person: {
-                    '@type': 'Person',
-                    name: input.fileName?.replace(/\.[^.]+$/, '') || detectedName,
+            await delay(300);
+
+            setSteps(prev => [
+                ...prev.slice(0, 3),
+                {
+                    id: '4',
+                    label: 'Markdown rendered',
+                    status: 'complete',
+                    timestamp: new Date().toLocaleTimeString(),
+                    detail: `${structuredResume.sections.length} sections`,
                 },
-                workExperience: [],
-                education: [],
-                skills: [],
-                certifications: [],
-                warnings: [],
-            };
+                { id: '5', label: 'Saving to your library', status: 'active' },
+            ]);
+
+            // Step 5: Save to Firestore
+            const uid = currentUser?.uid || 'anonymous';
 
             const node = await createRoot(
                 uid,
-                placeholderData,
-                rawTextSnapshot.rawText,  // Raw text as the markdown for now
+                resumeData,
+                markdown,
                 'main',
                 {},
                 rawTextSnapshot
@@ -144,9 +378,9 @@ const ProcessingPage: React.FC = () => {
             }
 
             setSteps(prev => [
-                ...prev.slice(0, 3),
-                { id: '4', label: 'Saved to library', status: 'complete', timestamp: new Date().toLocaleTimeString() },
-                { id: '5', label: 'Opening editor', status: 'complete', timestamp: new Date().toLocaleTimeString() },
+                ...prev.slice(0, 4),
+                { id: '5', label: 'Saved to library', status: 'complete', timestamp: new Date().toLocaleTimeString() },
+                { id: '6', label: 'Opening editor', status: 'complete', timestamp: new Date().toLocaleTimeString() },
             ]);
 
             // Brief pause so the user sees the final success state

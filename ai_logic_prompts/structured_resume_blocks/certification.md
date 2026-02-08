@@ -1,0 +1,1 @@
+- **{{name}}** — {{recognizedBy.name}}{{#validFrom}} · Earned: {{validFrom}}{{/validFrom}}{{#validThrough}} · Expires: {{validThrough}}{{/validThrough}}{{#credentialId}} · ID: {{credentialId}}{{/credentialId}}{{#verificationUrl}} · [Verify]({{verificationUrl}}){{/verificationUrl}}

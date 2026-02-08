@@ -1,0 +1,1 @@
+- **{{language}}**{{#languageCode}} ({{languageCode}}){{/languageCode}} — {{proficiency}}{{#isNative}} · Native{{/isNative}}{{#certifications}} · Certifications: {{#each certifications}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}{{/certifications}}

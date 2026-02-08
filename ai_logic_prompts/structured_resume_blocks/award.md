@@ -1,0 +1,1 @@
+- **{{name}}**{{#awardedBy}} — {{awardedBy.name}}{{/awardedBy}}{{#dateAwarded}} · {{dateAwarded}}{{/dateAwarded}}{{#description}} — {{description}}{{/description}}
