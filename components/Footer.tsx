@@ -26,26 +26,11 @@ const Footer: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    // Only attach scroll listener on mobile-width viewports
-    const mql = window.matchMedia('(max-width: 639px)');
-
-    const handleChange = () => {
-      if (mql.matches) {
-        window.addEventListener('scroll', checkBottom, { passive: true });
-        window.addEventListener('resize', checkBottom, { passive: true });
-        checkBottom();
-      } else {
-        window.removeEventListener('scroll', checkBottom);
-        window.removeEventListener('resize', checkBottom);
-        setAtBottom(true); // always visible on desktop
-      }
-    };
-
-    handleChange();
-    mql.addEventListener('change', handleChange);
+    window.addEventListener('scroll', checkBottom, { passive: true });
+    window.addEventListener('resize', checkBottom, { passive: true });
+    checkBottom();
 
     return () => {
-      mql.removeEventListener('change', handleChange);
       window.removeEventListener('scroll', checkBottom);
       window.removeEventListener('resize', checkBottom);
     };
@@ -63,17 +48,13 @@ const Footer: React.FC = () => {
   return (
     <footer
       className={[
-        // Shared styles
         'border-t border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900',
         'transition-transform duration-300 ease-in-out',
-        // Mobile: fixed bottom, slide up/down
         'fixed bottom-0 left-0 right-0 z-30',
         atBottom ? 'translate-y-0' : 'translate-y-full',
-        // Desktop: back in normal flow, always visible
-        'sm:static sm:translate-y-0 sm:z-auto',
       ].join(' ')}
     >
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6">
 
         {/* Top row: company + links */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 sm:gap-6 mb-4 sm:mb-8">
