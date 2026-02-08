@@ -156,8 +156,8 @@ export interface LegalConsent {
   ipAddress: string;
   /** Browser user-agent string at time of acceptance. */
   userAgent: string;
-  /** Whether the user scrolled to the bottom of the document before accepting. */
-  scrollCompleted: boolean;
+  /** Whether the user checked the acknowledgement checkbox. */
+  checkboxAcknowledged: boolean;
 }
 
 // --- Rubric Types ---

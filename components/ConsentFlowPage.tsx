@@ -104,7 +104,7 @@ const ConsentFlowPage: React.FC = () => {
             acceptedAt: new Date().toISOString(),
             ipAddress: ip,
             userAgent: navigator.userAgent,
-            scrollCompleted: scrolledToBottom,
+            checkboxAcknowledged: true,
         };
 
         const success = await saveLegalConsent(consent);
