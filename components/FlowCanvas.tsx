@@ -616,65 +616,63 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
                 style: { stroke: '#818cf8', strokeWidth: 2 },
             });
 
-            // ── Expanded children ───────────────────────────
-            if (isExpanded) {
-                filteredChildren.forEach((child) => {
-                    const isChildExpanded = expandedChildren.has(child.id) && child.subItems.length > 0;
+            // ── Children (always visible) ────────────────────
+            filteredChildren.forEach((child) => {
+                const isChildExpanded = expandedChildren.has(child.id) && child.subItems.length > 0;
 
-                    allNodes.push({
-                        id: child.id,
-                        type: 'resumeChild',
-                        position: { x: 0, y: 0 },
-                        data: {
-                            label: child.label,
-                            sectionKey: child.sectionKey,
-                            childId: child.id,
-                            subItemCount: child.subItems.length,
-                            expanded: isChildExpanded,
-                        },
-                        draggable: false,
-                        selectable: false,
-                        width: CHILD_NODE_W,
-                        height: CHILD_NODE_H,
-                    });
-
-                    // Resume card → child edge
-                    allEdges.push({
-                        id: `edge-rc-${child.id}`,
-                        source: resumeNodeId,
-                        target: child.id,
-                        type: 'smoothstep',
-                        animated: true,
-                        style: { stroke: '#a78bfa', strokeWidth: 1.5 },
-                    });
-
-                    // Expanded level-2 grandchildren
-                    if (isChildExpanded) {
-                        child.subItems.forEach((sub, si) => {
-                            const gcId = `${child.id}-sub-${si}`;
-                            allNodes.push({
-                                id: gcId,
-                                type: 'resumeGrandchild',
-                                position: { x: 0, y: 0 },
-                                data: { label: sub, sectionKey: child.sectionKey },
-                                draggable: false,
-                                selectable: false,
-                                width: GRANDCHILD_NODE_W,
-                                height: GRANDCHILD_NODE_H,
-                            });
-
-                            // Child → grandchild edge
-                            allEdges.push({
-                                id: `edge-gc-${gcId}`,
-                                source: child.id,
-                                target: gcId,
-                                type: 'smoothstep',
-                                style: { stroke: '#c4b5fd', strokeWidth: 1 },
-                            });
-                        });
-                    }
+                allNodes.push({
+                    id: child.id,
+                    type: 'resumeChild',
+                    position: { x: 0, y: 0 },
+                    data: {
+                        label: child.label,
+                        sectionKey: child.sectionKey,
+                        childId: child.id,
+                        subItemCount: child.subItems.length,
+                        expanded: isChildExpanded,
+                    },
+                    draggable: false,
+                    selectable: false,
+                    width: CHILD_NODE_W,
+                    height: CHILD_NODE_H,
                 });
-            }
+
+                // Resume card → child edge
+                allEdges.push({
+                    id: `edge-rc-${child.id}`,
+                    source: resumeNodeId,
+                    target: child.id,
+                    type: 'smoothstep',
+                    animated: true,
+                    style: { stroke: '#a78bfa', strokeWidth: 1.5 },
+                });
+
+                // Expanded level-2 grandchildren (shown on child click)
+                if (isChildExpanded) {
+                    child.subItems.forEach((sub, si) => {
+                        const gcId = `${child.id}-sub-${si}`;
+                        allNodes.push({
+                            id: gcId,
+                            type: 'resumeGrandchild',
+                            position: { x: 0, y: 0 },
+                            data: { label: sub, sectionKey: child.sectionKey },
+                            draggable: false,
+                            selectable: false,
+                            width: GRANDCHILD_NODE_W,
+                            height: GRANDCHILD_NODE_H,
+                        });
+
+                        // Child → grandchild edge
+                        allEdges.push({
+                            id: `edge-gc-${gcId}`,
+                            source: child.id,
+                            target: gcId,
+                            type: 'smoothstep',
+                            style: { stroke: '#c4b5fd', strokeWidth: 1 },
+                        });
+                    });
+                }
+            });
         });
 
         // ── Section block groups (filtered) ─────────────────
