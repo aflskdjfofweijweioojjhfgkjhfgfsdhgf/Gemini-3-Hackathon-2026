@@ -12,6 +12,7 @@ import {
     where,
     writeBatch
 } from 'firebase/firestore';
+import { httpsCallable } from 'firebase/functions';
 import {
     DEFAULT_SUBSCRIPTION,
     DocumentType,
@@ -25,7 +26,31 @@ import {
     StoredFeedback,
     UserProfile,
 } from '../types';
-import { db } from './firebase';
+import { db, functions } from './firebase';
+
+// ============================================================
+// Account deletion (underage user age gate)
+// ============================================================
+
+/**
+ * Calls the `deleteUnderageUser` Cloud Function to delete the
+ * caller's Firestore data and Firebase Auth account.
+ *
+ * Used by the consent flow age gate when a user self-reports as
+ * under 18. No age or DOB data is sent to the server.
+ *
+ * @returns true if the account was successfully deleted
+ */
+export async function deleteUnderageAccount(): Promise<boolean> {
+    try {
+        const fn = httpsCallable(functions, 'deleteUnderageUser');
+        await fn();
+        return true;
+    } catch (err) {
+        console.error('[firestoreService] deleteUnderageAccount failed:', err);
+        return false;
+    }
+}
 
 // ============================================================
 // Collection path helpers
@@ -182,6 +207,36 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
         console.error('[firestoreService] getUserProfile failed:', err);
         return null;
     }
+}
+
+/**
+ * Marks the user as having passed the age verification gate.
+ *
+ * Sets `ageVerified: true` on the user's profile document so the
+ * age gate is not shown again on subsequent logins.
+ *
+ * @param uid - Firebase user ID
+ * @returns true if the update succeeded
+ */
+export async function setAgeVerified(uid: string): Promise<boolean> {
+    try {
+        await updateDoc(userDoc(uid), { ageVerified: true, updatedAt: Date.now() });
+        return true;
+    } catch (err) {
+        console.error('[firestoreService] setAgeVerified failed:', err);
+        return false;
+    }
+}
+
+/**
+ * Checks whether the user has already passed the age verification gate.
+ *
+ * @param uid - Firebase user ID
+ * @returns true if the user's profile has `ageVerified === true`
+ */
+export async function isAgeVerified(uid: string): Promise<boolean> {
+    const profile = await getUserProfile(uid);
+    return profile?.ageVerified === true;
 }
 
 /**

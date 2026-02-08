@@ -533,6 +533,12 @@ export interface UserProfile {
   createdAt: number;
   /** When this profile was last updated (Unix ms) */
   updatedAt: number;
+  /**
+   * Whether the user has passed the age verification gate.
+   * Set to true once the user confirms they are 18 or older.
+   * Not present on profiles created before the age gate was introduced.
+   */
+  ageVerified?: boolean;
 }
 
 /** Default subscription info for new users (Basic/free tier). */

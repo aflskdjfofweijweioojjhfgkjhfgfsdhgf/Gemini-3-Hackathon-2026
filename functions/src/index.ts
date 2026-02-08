@@ -30,9 +30,14 @@ import { defineSecret } from "firebase-functions/params";
 import { onRequest } from "firebase-functions/v2/https";
 import Stripe from "stripe";
 
+// Re-export other Cloud Functions
+export { deleteUnderageUser } from "./deleteUnderageUser";
+
 // ── Firebase Admin ──────────────────────────────────────────
 
-admin.initializeApp();
+if (!admin.apps.length) {
+    admin.initializeApp();
+}
 const db = admin.firestore();
 
 // ── Secrets (Cloud Secret Manager) ──────────────────────────

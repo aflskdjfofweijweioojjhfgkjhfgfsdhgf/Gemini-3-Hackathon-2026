@@ -62,13 +62,18 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.stripeWebhook = void 0;
+exports.stripeWebhook = exports.deleteUnderageUser = void 0;
 const admin = __importStar(require("firebase-admin"));
 const params_1 = require("firebase-functions/params");
 const https_1 = require("firebase-functions/v2/https");
 const stripe_1 = __importDefault(require("stripe"));
+// Re-export other Cloud Functions
+var deleteUnderageUser_1 = require("./deleteUnderageUser");
+Object.defineProperty(exports, "deleteUnderageUser", { enumerable: true, get: function () { return deleteUnderageUser_1.deleteUnderageUser; } });
 // ── Firebase Admin ──────────────────────────────────────────
-admin.initializeApp();
+if (!admin.apps.length) {
+    admin.initializeApp();
+}
 const db = admin.firestore();
 // ── Secrets (Cloud Secret Manager) ──────────────────────────
 const stripeSecretKey = (0, params_1.defineSecret)("STRIPE_SECRET_KEY");
