@@ -734,6 +734,34 @@ export async function setIndexEntry(
 }
 
 /**
+ * Fetches multiple ResumeIndexEntry documents by their IDs.
+ *
+ * Used by the FlowCanvas to hydrate resume cards for all resumes
+ * in a flow's `sourceResumeIds` array.
+ *
+ * @param uid - Firebase user ID
+ * @param ids - Array of resume node IDs to fetch
+ * @returns Array of found ResumeIndexEntry objects (missing IDs are skipped)
+ */
+export async function getResumeIndexEntries(
+    uid: string,
+    ids: string[]
+): Promise<ResumeIndexEntry[]> {
+    if (ids.length === 0) return [];
+    try {
+        const snaps = await Promise.all(
+            ids.map(id => getDoc(indexDoc(uid, id)))
+        );
+        return snaps
+            .filter(s => s.exists())
+            .map(s => s.data() as ResumeIndexEntry);
+    } catch (error) {
+        console.error('[firestoreService] getResumeIndexEntries failed:', error);
+        return [];
+    }
+}
+
+/**
  * Deletes a resume index entry. Called when a resume node is deleted.
  *
  * @param uid - Firebase user ID

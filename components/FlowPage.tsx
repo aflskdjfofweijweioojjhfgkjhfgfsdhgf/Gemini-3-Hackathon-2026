@@ -1,15 +1,19 @@
-import { ArrowRight, Check, FileText, Loader2 } from 'lucide-react';
+import { Check, Loader2 } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { getFlow, updateFlowTitle } from '../services/firestoreService';
-import { FlowDoc } from '../types';
+import { getFlow, getResumeIndexEntries, updateFlowTitle } from '../services/firestoreService';
+import { FlowDoc, ResumeIndexEntry } from '../types';
+import FlowCanvas from './FlowCanvas';
 
 /** Debounce delay for auto-saving the title (ms). */
 const SAVE_DELAY = 800;
 
 /**
- * Flow detail page with an inline-editable title that auto-saves.
+ * Flow detail page with an editable title and a React Flow infinite canvas.
+ *
+ * The canvas displays the flow as a root node connected to its child resume
+ * cards via animated edges. Layout is left-to-right: flow root → resume cards.
  *
  * Route: `/resumes/flow/:flowId`
  */
@@ -19,6 +23,7 @@ const FlowPage: React.FC = () => {
     const navigate = useNavigate();
 
     const [flow, setFlow] = useState<FlowDoc | null>(null);
+    const [resumes, setResumes] = useState<ResumeIndexEntry[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
@@ -36,6 +41,13 @@ const FlowPage: React.FC = () => {
             if (doc) {
                 setFlow(doc);
                 setTitle(doc.title);
+
+                // Hydrate resume index entries for the canvas
+                const entries = await getResumeIndexEntries(
+                    currentUser.uid,
+                    doc.sourceResumeIds
+                );
+                setResumes(entries);
             } else {
                 setError('Flow not found.');
             }
@@ -60,7 +72,6 @@ const FlowPage: React.FC = () => {
                 await updateFlowTitle(currentUser.uid, flowId, newTitle.trim());
                 setSaving(false);
                 setSaved(true);
-                // Clear the "saved" indicator after 2 s
                 setTimeout(() => setSaved(false), 2000);
             }, SAVE_DELAY);
         },
@@ -97,83 +108,44 @@ const FlowPage: React.FC = () => {
     }
 
     return (
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
-            {/* Header */}
-            <div className="flex items-center justify-between mb-8">
-                <div className="flex-1 min-w-0">
-                    {/* Editable title */}
-                    <div className="flex items-center gap-2">
-                        <input
-                            type="text"
-                            value={title}
-                            onChange={handleTitleChange}
-                            className="text-2xl font-bold text-gray-900 dark:text-white bg-transparent border-b-2 border-transparent hover:border-gray-300 dark:hover:border-gray-600 focus:border-indigo-500 dark:focus:border-indigo-400 focus:outline-none transition-colors w-full min-w-0 py-0.5"
-                            placeholder="Untitled Flow"
-                        />
-                        {saving && (
-                            <Loader2 className="h-4 w-4 animate-spin text-indigo-500 shrink-0" />
-                        )}
-                        {saved && (
-                            <Check className="h-4 w-4 text-emerald-500 shrink-0" />
-                        )}
-                    </div>
-                    <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                        {flow.sourceResumeIds.length} resume{flow.sourceResumeIds.length !== 1 ? 's' : ''} in this flow
-                    </p>
-                </div>
-                <button
-                    onClick={() => navigate('/resumes')}
-                    className="text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white shrink-0 ml-4"
-                >
-                    ← Back
-                </button>
-            </div>
-
-            {/* Source Resumes */}
-            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm p-6 mb-6">
-                <h2 className="text-sm font-semibold text-gray-900 dark:text-white mb-4 uppercase tracking-wider">
-                    Source Resumes
-                </h2>
-                <div className="space-y-3">
-                    {flow.sourceResumeIds.map((id, i) => (
-                        <div
-                            key={id}
-                            className="flex items-center gap-3 px-4 py-3 rounded-xl bg-gray-50 dark:bg-gray-700/50"
-                        >
-                            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-100 dark:bg-indigo-900/50">
-                                <FileText className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                                <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
-                                    Resume {i + 1}
-                                </p>
-                                <p className="text-xs text-gray-500 dark:text-gray-400 font-mono truncate">
-                                    {id}
-                                </p>
-                            </div>
+        <div className="flex flex-col h-full -m-4 md:-m-6">
+            {/* ── Header bar ──────────────────────────────────────── */}
+            <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-lg border-b border-gray-200/60 dark:border-gray-700/60 shrink-0">
+                <div className="max-w-full mx-auto px-4 sm:px-6 lg:px-8">
+                    <div className="flex items-center justify-between h-14 gap-4">
+                        {/* Left: Back + title */}
+                        <div className="flex items-center gap-3 flex-1 min-w-0">
                             <button
-                                onClick={() => navigate(`/resumes/${id}`)}
-                                className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1"
+                                onClick={() => navigate('/resumes')}
+                                className="text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white shrink-0"
                             >
-                                View <ArrowRight className="h-3 w-3" />
+                                ← Back
                             </button>
+                            <input
+                                type="text"
+                                value={title}
+                                onChange={handleTitleChange}
+                                className="text-lg font-bold text-gray-900 dark:text-white bg-transparent border-b-2 border-transparent hover:border-gray-300 dark:hover:border-gray-600 focus:border-indigo-500 dark:focus:border-indigo-400 focus:outline-none transition-colors min-w-0 flex-1 py-0.5"
+                                placeholder="Untitled Flow"
+                            />
+                            {saving && (
+                                <Loader2 className="h-4 w-4 animate-spin text-indigo-500 shrink-0" />
+                            )}
+                            {saved && (
+                                <Check className="h-4 w-4 text-emerald-500 shrink-0" />
+                            )}
                         </div>
-                    ))}
+                        {/* Right: Resume count */}
+                        <p className="text-xs text-gray-500 dark:text-gray-400 shrink-0">
+                            {resumes.length} resume{resumes.length !== 1 ? 's' : ''}
+                        </p>
+                    </div>
                 </div>
             </div>
 
-            {/* Placeholder */}
-            <div className="bg-gradient-to-br from-indigo-50 to-purple-50 dark:from-indigo-900/20 dark:to-purple-900/20 rounded-2xl border border-indigo-100 dark:border-indigo-800/50 p-8 text-center">
-                <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-100 dark:bg-indigo-900/50 mx-auto mb-4">
-                    <ArrowRight className="h-7 w-7 text-indigo-600 dark:text-indigo-400" />
-                </div>
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
-                    Flow Processing Coming Soon
-                </h3>
-                <p className="text-sm text-gray-600 dark:text-gray-400 max-w-md mx-auto">
-                    This is where your selected resumes will be combined, compared, and
-                    processed together. Stay tuned for powerful multi-resume workflows.
-                </p>
+            {/* ── Canvas ──────────────────────────────────────────── */}
+            <div className="flex-1 min-h-0">
+                <FlowCanvas flow={flow} resumes={resumes} uid={currentUser!.uid} />
             </div>
         </div>
     );
