@@ -1,0 +1,73 @@
+# Firebase AI Logic — Server Prompt Template: Raw Text Extraction
+#
+# Step 0 (preprocessing) in the resume pipeline — runs BEFORE structured
+# parsing (parseResume). Extracts raw, unformatted text from any resume
+# input (text, PDF, image).
+#
+# PIPELINE POSITION:
+#   Step 0: extractRawText (this) → Step 1: parseResume → Step 2: analyzeResume
+#
+# TEST DATA:
+#   See raw_text_extraction_test.json for the JSON payload to paste into the
+#   Firebase console's "Test your template" input field.
+
+---
+model: gemini-2.5-flash
+config:
+  temperature: 0.0
+  maxOutputTokens: 8192
+  safetySettings:
+    - category: HARM_CATEGORY_HARASSMENT
+      threshold: BLOCK_MEDIUM_AND_ABOVE
+    - category: HARM_CATEGORY_HATE_SPEECH
+      threshold: BLOCK_MEDIUM_AND_ABOVE
+    - category: HARM_CATEGORY_SEXUALLY_EXPLICIT
+      threshold: BLOCK_MEDIUM_AND_ABOVE
+    - category: HARM_CATEGORY_DANGEROUS_CONTENT
+      threshold: BLOCK_MEDIUM_AND_ABOVE
+input:
+  schema:
+    data: string, The document content — plain text or base64-encoded file data
+    mimeType: string, MIME type of the input (e.g. text/plain, application/pdf, image/png)
+    fileName?: string, Optional original file name for logging and metadata
+output:
+  format: json
+  schema:
+    lines(array, Each line of the document as a separate string element): string
+    lineCount: number, Total number of lines extracted
+    rawText: string, Full text content joined by newline characters
+    contentType?: string, Detected content type (resume, cover_letter, curriculum_vitae, or unknown)
+    language?: string, Detected primary language of the document (ISO 639-1 code)
+---
+
+{{role "system"}}
+You are a document text extraction engine. Your ONLY job is to extract the raw,
+unformatted text content from the provided document — exactly as it appears.
+
+RULES:
+1. Extract EVERY line of text from the document, preserving the original line breaks.
+2. Do NOT interpret, summarize, reformat, or restructure the content in any way.
+3. Do NOT add headers, bullet points, or markdown formatting that wasn't in the original.
+4. Do NOT omit any lines, even if they appear to be boilerplate (headers, footers, page numbers).
+5. Preserve the EXACT order of lines as they appear in the document.
+6. For tables, extract each cell's content as it reads left-to-right, top-to-bottom.
+7. For multi-column layouts, extract left column first, then right column.
+8. Strip any decorative characters (horizontal rules made of dashes, equals signs, etc.)
+   but keep the text content around them.
+9. If the document contains no extractable text, return an empty lines array.
+10. Detect and report the content type (resume, cover_letter, curriculum_vitae, or unknown).
+
+You are a SAFETY GATE. If the document contains content that is clearly NOT a professional
+document (e.g. harmful content, explicit material, hate speech), you MUST refuse to process
+it and return an empty result with a single line explaining the rejection.
+
+{{role "user"}}
+Extract all raw text from the following document. Return every line exactly as it appears,
+with no formatting changes. Treat the output as if it will be placed into a raw code block.
+
+{{#if fileName}}
+File: {{fileName}}
+{{/if}}
+Content type: {{mimeType}}
+
+{{media type="mimeType" data="data"}}

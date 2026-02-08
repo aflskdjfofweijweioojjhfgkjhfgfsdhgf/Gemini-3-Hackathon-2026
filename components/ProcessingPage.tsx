@@ -1,10 +1,11 @@
 import { AlertTriangle, ArrowLeft, CheckCircle2, FileText, Sparkles } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { v4 as uuidv4 } from 'uuid';
 import { useAuth } from '../context/AuthContext';
 import { createRoot } from '../services/branchService';
-import { parseResume } from '../services/geminiService';
-import { generateMarkdown } from '../utils/markdownBlocks';
+import { extractRawText } from '../services/rawTextService';
+import type { ResumeData } from '../types';
 import ActivityFeed, { ActivityStep } from './ActivityFeed';
 
 /** Shape of the route state passed from UploadPage. */
@@ -17,7 +18,8 @@ interface ProcessingState {
 
 /**
  * Full-page processing experience shown after a user uploads or pastes a resume.
- * Runs AI parsing, saves to Firestore, then auto-navigates to the editor.
+ * Runs raw text extraction via the server prompt template, assigns line numbers
+ * client-side, saves the resume base to Firestore, then navigates to the editor.
  */
 const ProcessingPage: React.FC = () => {
     const location = useLocation();
@@ -60,33 +62,82 @@ const ProcessingPage: React.FC = () => {
                 timestamp: new Date().toLocaleTimeString(),
                 detail: inputLabel,
             },
-            { id: '2', label: 'Analyzing document structure', status: 'active' },
+            { id: '2', label: 'Extracting and sanitizing text', status: 'active' },
         ]);
 
         try {
-            // Simulate brief progress for analysis phase
-            await delay(1200);
+            // Step 2: Extract raw text via server prompt template
+            const rawTextSnapshot = await extractRawText(
+                input.data,
+                input.mimeType,
+                input.fileName
+            );
+
+            const detectedName = rawTextSnapshot.contentType === 'resume'
+                ? 'Resume'
+                : rawTextSnapshot.contentType === 'cover_letter'
+                    ? 'Cover Letter'
+                    : rawTextSnapshot.contentType === 'curriculum_vitae'
+                        ? 'CV'
+                        : 'Document';
+
+            setResumeName(detectedName);
 
             setSteps(prev => [
                 ...prev.slice(0, 1),
-                { id: '2', label: 'Analysis complete', status: 'complete', timestamp: new Date().toLocaleTimeString() },
-                { id: '3', label: 'Extracting structured data', status: 'active' },
+                {
+                    id: '2',
+                    label: 'Text extraction complete',
+                    status: 'complete',
+                    timestamp: new Date().toLocaleTimeString(),
+                    detail: `${rawTextSnapshot.lineCount} lines extracted`,
+                },
+                { id: '3', label: 'Assigning line references', status: 'active' },
             ]);
 
-            // Actual AI parsing
-            const parsedData = await parseResume(input.data, input.mimeType);
-            setResumeName(parsedData.person?.name || 'Resume');
+            // Step 3: Line numbering is already done client-side in extractRawText
+            // Brief visual pause so the user sees this step
+            await delay(400);
 
             setSteps(prev => [
                 ...prev.slice(0, 2),
-                { id: '3', label: 'Data extraction complete', status: 'complete', timestamp: new Date().toLocaleTimeString() },
+                {
+                    id: '3',
+                    label: 'Line references assigned',
+                    status: 'complete',
+                    timestamp: new Date().toLocaleTimeString(),
+                    detail: `${rawTextSnapshot.numberedLines.length} numbered lines`,
+                },
                 { id: '4', label: 'Saving to your library', status: 'active' },
             ]);
 
-            // Save to Firestore
+            // Step 4: Save to Firestore as the resume base
             const uid = currentUser?.uid || 'anonymous';
-            const markdown = generateMarkdown(parsedData);
-            const node = await createRoot(uid, parsedData, markdown);
+
+            // Minimal ResumeData placeholder — structured parsing is a future step
+            const placeholderData: ResumeData = {
+                '@context': 'https://schema.org',
+                '@type': 'Person',
+                id: uuidv4(),
+                person: {
+                    '@type': 'Person',
+                    name: input.fileName?.replace(/\.[^.]+$/, '') || detectedName,
+                },
+                workExperience: [],
+                education: [],
+                skills: [],
+                certifications: [],
+                warnings: [],
+            };
+
+            const node = await createRoot(
+                uid,
+                placeholderData,
+                rawTextSnapshot.rawText,  // Raw text as the markdown for now
+                'main',
+                {},
+                rawTextSnapshot
+            );
 
             if (!node) {
                 throw new Error('Failed to save resume to Firestore');

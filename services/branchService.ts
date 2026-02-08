@@ -4,6 +4,7 @@ import {
     InsightSnapshot,
     METADATA_KEYS,
     Persona,
+    RawTextSnapshot,
     ResumeData,
     ResumeMetadata,
     ResumeNode,
@@ -33,6 +34,7 @@ import { computeDiff } from './versionService';
  * @param markdown - Raw markdown content
  * @param branchName - Display name for this trunk, defaults to "main"
  * @param metadata - Optional initial metadata key-value pairs
+ * @param rawTextSnapshot - Optional sanitized raw text from the initial upload
  * @returns The created root ResumeNode, or null on failure
  */
 export async function createRoot(
@@ -40,7 +42,8 @@ export async function createRoot(
     data: ResumeData,
     markdown: string,
     branchName: string = 'main',
-    metadata: ResumeMetadata = {}
+    metadata: ResumeMetadata = {},
+    rawTextSnapshot?: RawTextSnapshot
 ): Promise<ResumeNode | null> {
     const id = uuidv4();
     const now = Date.now();
@@ -59,6 +62,7 @@ export async function createRoot(
             [METADATA_KEYS.charCount]: String(markdown.length),
             ...metadata,
         },
+        rawTextSnapshot,
         currentVersion: 0,
         versions: [],
         feedback: [],

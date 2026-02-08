@@ -1,0 +1,5 @@
+{
+    "data": "Jane Doe\nSoftware Engineer\njane.doe@email.com | (555) 123-4567 | San Francisco, CA\n\nEXPERIENCE\nSenior Software Engineer — Acme Corp\nJan 2022 – Present\n- Led migration of monolithic API to microservices architecture\n- Reduced p95 latency by 40% through caching and query optimization\n- Mentored 4 junior engineers and led weekly architecture reviews\n\nSoftware Engineer — StartupCo\nJun 2019 – Dec 2021\n- Built real-time analytics dashboard serving 50k daily users\n- Implemented CI/CD pipelines reducing deploy time from 2 hours to 15 minutes\n- Designed event-driven notification system using Kafka\n\nEDUCATION\nB.S. Computer Science — University of California, Berkeley — 2019\nGPA: 3.8 | Dean's List\n\nSKILLS\nLanguages: Python, TypeScript, Go, Rust\nFrameworks: React, Next.js, FastAPI, gRPC\nInfrastructure: PostgreSQL, Redis, AWS, Kubernetes, Terraform\nTools: Git, Docker, GitHub Actions, Datadog\n\nCERTIFICATIONS\nAWS Solutions Architect – Associate (2023)\nGoogle Cloud Professional Cloud Developer (2022)",
+    "mimeType": "text/plain",
+    "fileName": "jane_doe_resume.txt"
+}

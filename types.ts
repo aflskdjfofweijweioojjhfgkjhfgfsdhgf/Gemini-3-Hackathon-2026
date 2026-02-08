@@ -58,6 +58,44 @@ export const SourceMetadataSchema = z.object({
   parseModel: z.string(),
 });
 
+// --- Raw Text Extraction Types ---
+
+/**
+ * A single numbered line of resume text — the atomic unit of "resume language."
+ * Line numbers are assigned client-side and persisted so future server prompt
+ * templates can reference specific lines.
+ */
+export interface NumberedLine {
+  /** 1-based line number. */
+  lineNumber: number;
+  /** The exact text content of this line. */
+  content: string;
+}
+
+/**
+ * The resume base — sanitized raw text with line numbers, extracted by the
+ * `raw_text_extraction` server prompt template and persisted to Firestore.
+ * This is the initial "commit" of the resume data.
+ */
+export interface RawTextSnapshot {
+  /** Every line of the resume with its assigned line number. */
+  numberedLines: NumberedLine[];
+  /** Total number of lines. */
+  lineCount: number;
+  /** Full text joined by newlines (for quick access without reconstruction). */
+  rawText: string;
+  /** Detected type: resume, cover_letter, curriculum_vitae, or unknown. */
+  contentType?: string;
+  /** Detected language (ISO 639-1). */
+  language?: string;
+  /** When the extraction was performed (ISO 8601). */
+  extractedAt: string;
+  /** Original input MIME type. */
+  sourceMimeType: string;
+  /** Original file name, if provided. */
+  sourceFileName?: string;
+}
+
 export const ResumeSchema = z.object({
   '@context': z.literal('https://schema.org').default('https://schema.org'),
   '@type': z.literal('Person').default('Person'),
@@ -407,6 +445,10 @@ export interface ResumeNode {
   // --- Insights ---
   /** Point-in-time insight snapshots, connectable as sub-nodes on the graph */
   insights: InsightSnapshot[];
+
+  // --- Resume Base ---
+  /** The resume base — sanitized raw text with numbered lines from initial upload. */
+  rawTextSnapshot?: RawTextSnapshot;
 
   // --- Denormalized Summary ---
   /** Pre-computed latest state for fast page loads without subcollection reads */
