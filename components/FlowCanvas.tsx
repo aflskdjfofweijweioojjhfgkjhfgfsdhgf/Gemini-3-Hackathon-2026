@@ -653,7 +653,7 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
 
     return (
         <ReactFlowProvider>
-            <div className="w-full h-full" style={{ minHeight: '600px' }}>
+            <div className="w-full h-full">
                 <ReactFlow
                     nodes={nodes}
                     edges={edges}

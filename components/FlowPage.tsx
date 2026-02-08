@@ -131,9 +131,9 @@ const FlowPage: React.FC = () => {
     }
 
     return (
-        <div className="flex flex-col h-full -m-4 md:-m-6">
+        <div className="flex flex-col -m-4 md:-m-6 overflow-hidden" style={{ height: 'calc(100vh - 4rem)' }}>
             {/* ── Header bar ──────────────────────────────────── */}
-            <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-lg border-b border-gray-200/60 dark:border-gray-700/60 shrink-0">
+            <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-lg border-b border-gray-200/60 dark:border-gray-700/60 shrink-0 z-10">
                 <div className="max-w-full mx-auto px-4 sm:px-6 lg:px-8">
                     <div className="flex items-center justify-between h-14 gap-4">
                         <div className="flex items-center gap-3 flex-1 min-w-0">
@@ -161,7 +161,7 @@ const FlowPage: React.FC = () => {
             </div>
 
             {/* ── Filter bar ──────────────────────────────────── */}
-            <div className="bg-white/60 dark:bg-gray-800/60 backdrop-blur-sm border-b border-gray-100 dark:border-gray-700/40 shrink-0 overflow-x-auto">
+            <div className="bg-white/60 dark:bg-gray-800/60 backdrop-blur-sm border-b border-gray-100 dark:border-gray-700/40 shrink-0 overflow-x-auto z-10">
                 <div className="flex items-center gap-1 px-4 sm:px-6 lg:px-8 py-2">
                     <span className="text-[10px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider mr-2 shrink-0">
                         Filter
@@ -174,8 +174,8 @@ const FlowPage: React.FC = () => {
                                 key={block.key}
                                 onClick={() => toggleFilter(block.key)}
                                 className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium transition-colors border shrink-0 ${active
-                                        ? 'bg-white dark:bg-gray-700 border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 shadow-sm'
-                                        : 'bg-transparent border-transparent text-gray-400 dark:text-gray-600 hover:text-gray-500 dark:hover:text-gray-400'
+                                    ? 'bg-white dark:bg-gray-700 border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 shadow-sm'
+                                    : 'bg-transparent border-transparent text-gray-400 dark:text-gray-600 hover:text-gray-500 dark:hover:text-gray-400'
                                     }`}
                                 title={block.label}
                             >
@@ -187,8 +187,8 @@ const FlowPage: React.FC = () => {
                 </div>
             </div>
 
-            {/* ── Canvas ──────────────────────────────────────── */}
-            <div className="flex-1 min-h-0">
+            {/* ── Canvas — fills remaining space ──────────────── */}
+            <div className="flex-1 min-h-0 relative">
                 <FlowCanvas
                     flow={flow}
                     resumes={resumes}
