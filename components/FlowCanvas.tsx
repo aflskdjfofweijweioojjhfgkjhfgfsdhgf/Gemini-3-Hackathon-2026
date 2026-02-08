@@ -158,7 +158,7 @@ interface ResumeNodeData extends Record<string, unknown> {
     uid: string;
     expanded: boolean;
     childCount: number;
-    onToggle: () => void;
+    resumeId: string;
 }
 
 interface ResumeChildData extends Record<string, unknown> {
@@ -219,8 +219,7 @@ const ResumeCardNode: React.FC<NodeProps<Node<ResumeNodeData>>> = ({ data }) => 
         {/* Expand/collapse toggle */}
         {data.childCount > 0 && (
             <button
-                onClick={(e) => { e.stopPropagation(); data.onToggle(); }}
-                className="absolute -bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-md text-xs font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors z-10"
+                className="absolute -bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-md text-xs font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors z-10 cursor-pointer"
             >
                 {data.expanded ? (
                     <><ChevronDown className="h-3 w-3" /> {data.childCount} items</>
@@ -440,7 +439,7 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
                     uid,
                     expanded: isExpanded,
                     childCount: children.length,
-                    onToggle: () => toggleExpand(r.id),
+                    resumeId: r.id,
                 },
                 draggable: false,
                 selectable: false,
@@ -534,6 +533,11 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
                     nodesDraggable={false}
                     nodesConnectable={false}
                     elementsSelectable={false}
+                    onNodeClick={(_event, node) => {
+                        if (node.type === 'resumeCard' && node.data?.resumeId) {
+                            toggleExpand(node.data.resumeId as string);
+                        }
+                    }}
                     panOnScroll
                     fitView
                     fitViewOptions={{ padding: 0.2 }}
