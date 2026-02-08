@@ -45,6 +45,9 @@ export async function extractRawText(
             rawText: string;
             contentType?: string;
             language?: string;
+            resumeTitle?: string;
+            resumeDescription?: string;
+            targetOrganization?: string;
         };
 
         // Assign 1-based line numbers client-side
@@ -59,6 +62,9 @@ export async function extractRawText(
             rawText: parsed.rawText,
             contentType: parsed.contentType,
             language: parsed.language,
+            resumeTitle: parsed.resumeTitle,
+            resumeDescription: parsed.resumeDescription,
+            targetOrganization: parsed.targetOrganization,
             extractedAt: new Date().toISOString(),
             sourceMimeType: mimeType,
             ...(fileName != null && { sourceFileName: fileName }),

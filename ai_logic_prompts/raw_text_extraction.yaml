@@ -1,5 +1,11 @@
 # Firebase AI Logic — Server Prompt Template: Raw Text Extraction
 #
+# Version: 2.0.0
+# Changes from v1.0.0:
+#   - Added card metadata inference: resumeTitle, resumeDescription,
+#     targetOrganization. These are surfaced on resume cards in the UI
+#     and inferred from the document content during extraction.
+#
 # Step 0 (preprocessing) in the resume pipeline — runs BEFORE structured
 # parsing (parseResume). Extracts raw, unformatted text from any resume
 # input (text, PDF, image).
@@ -38,6 +44,9 @@ output:
     rawText: string, Full text content joined by newline characters
     contentType?: string, Detected content type (resume, cover_letter, curriculum_vitae, or unknown)
     language?: string, Detected primary language of the document (ISO 639-1 code)
+    resumeTitle?: string, A concise title for this resume such as Senior Software Engineer Resume or Marketing Manager CV
+    resumeDescription?: string, A one-sentence summary of the resume focus and career level
+    targetOrganization?: string, The company or organization this resume appears tailored for if mentioned
 ---
 
 {{role "system"}}
@@ -57,6 +66,21 @@ RULES:
 9. If the document contains no extractable text, return an empty lines array.
 10. Detect and report the content type (resume, cover_letter, curriculum_vitae, or unknown).
 
+CARD METADATA INFERENCE:
+After extracting the text, also infer the following card-display metadata from the
+document content. These fields help users quickly identify resumes on list screens:
+
+11. resumeTitle — A concise, descriptive title for this resume. Combine the person's
+    most senior job title with the word "Resume" or "CV" (e.g. "Senior Software
+    Engineer Resume", "Product Manager CV"). If no clear title emerges, use
+    "Untitled Resume".
+12. resumeDescription — A single sentence summarizing the resume's focus area and
+    career level (e.g. "Full-stack engineer with 8 years of experience in fintech
+    and e-commerce"). Keep it under 120 characters.
+13. targetOrganization — If the resume explicitly mentions a company it was written
+    for (e.g. in an objective statement, header, or cover letter), extract that
+    company name. Otherwise leave this field empty.
+
 You are a SAFETY GATE. If the document contains content that is clearly NOT a professional
 document (e.g. harmful content, explicit material, hate speech), you MUST refuse to process
 it and return an empty result with a single line explaining the rejection.
@@ -64,6 +88,8 @@ it and return an empty result with a single line explaining the rejection.
 {{role "user"}}
 Extract all raw text from the following document. Return every line exactly as it appears,
 with no formatting changes. Treat the output as if it will be placed into a raw code block.
+Also infer the card metadata fields (resumeTitle, resumeDescription, targetOrganization)
+from the extracted content.
 
 {{#if fileName}}
 File: {{fileName}}

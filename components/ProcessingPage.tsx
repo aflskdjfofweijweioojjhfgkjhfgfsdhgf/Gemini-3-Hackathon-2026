@@ -398,7 +398,14 @@ const ProcessingPage: React.FC = () => {
             markdown,
             'main',
             {},
-            rawTextSnapshot
+            rawTextSnapshot,
+            {
+                resumeTitle: rawTextSnapshot.resumeTitle,
+                description: rawTextSnapshot.resumeDescription,
+                createdFor: rawTextSnapshot.targetOrganization
+                    ? { organization: rawTextSnapshot.targetOrganization }
+                    : undefined,
+            },
         );
 
         if (!node) {

@@ -35,6 +35,7 @@ import { computeDiff } from './versionService';
  * @param branchName - Display name for this trunk, defaults to "main"
  * @param metadata - Optional initial metadata key-value pairs
  * @param rawTextSnapshot - Optional sanitized raw text from the initial upload
+ * @param cardFields - Optional AI-inferred card metadata (title, description, org)
  * @returns The created root ResumeNode, or null on failure
  */
 export async function createRoot(
@@ -43,7 +44,12 @@ export async function createRoot(
     markdown: string,
     branchName: string = 'main',
     metadata: ResumeMetadata = {},
-    rawTextSnapshot?: RawTextSnapshot
+    rawTextSnapshot?: RawTextSnapshot,
+    cardFields?: {
+        resumeTitle?: string;
+        description?: string;
+        createdFor?: { organization?: string };
+    },
 ): Promise<ResumeNode | null> {
     const id = uuidv4();
     const now = Date.now();
@@ -69,6 +75,9 @@ export async function createRoot(
         insights: [],
         createdAt: now,
         updatedAt: now,
+        ...(cardFields?.resumeTitle && { resumeTitle: cardFields.resumeTitle }),
+        ...(cardFields?.description && { description: cardFields.description }),
+        ...(cardFields?.createdFor && { createdFor: cardFields.createdFor }),
     };
 
     const success = await saveNode(node);

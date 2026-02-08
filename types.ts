@@ -88,6 +88,16 @@ export interface RawTextSnapshot {
   contentType?: string;
   /** Detected language (ISO 639-1). */
   language?: string;
+
+  // --- Card Metadata (inferred by Gemini during extraction, v2.0.0) ---
+
+  /** A concise title for this resume, e.g. "Senior Software Engineer Resume" */
+  resumeTitle?: string;
+  /** One-sentence summary of the resume's focus and career level */
+  resumeDescription?: string;
+  /** Target organization if mentioned in the resume */
+  targetOrganization?: string;
+
   /** When the extraction was performed (ISO 8601). */
   extractedAt: string;
   /** Original input MIME type. */
