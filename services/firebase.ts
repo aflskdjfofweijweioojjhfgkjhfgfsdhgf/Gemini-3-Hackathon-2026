@@ -1,5 +1,5 @@
 import { FirebaseApp, getApp, getApps, initializeApp } from 'firebase/app';
-import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
+import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
 import { Auth, getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { Firestore, getFirestore } from 'firebase/firestore';
 import { Functions, getFunctions } from 'firebase/functions';
@@ -72,27 +72,29 @@ if (!getApps().length) {
 // Initialize App Check BEFORE other services
 try {
   if (typeof window !== 'undefined') {
-    const reCaptchaSiteKey = '6LcUFWIsAAAAABannBC2lBKj6DXtsxwRC8lLPwUx';
+    // Site key for App Check — must match the key registered in
+    // Firebase Console → App Check (the "authenticate.careers" key).
+    const reCaptchaSiteKey = '6LdwIWQsAAAAAI-HOpKU_sZi0j5WWy-3GT60E7B_';
 
     if (import.meta.env.DEV) {
       // DEVELOPMENT: Use Debug Token (bypasses reCAPTCHA domain check)
-      // The token will be printed to console - add it to Firebase Console → App Check → Debug tokens
+      // The token will be printed to console — add it to Firebase Console → App Check → Debug tokens
       // @ts-ignore
-      self.FIREBASE_APPCHECK_DEBUG_TOKEN = true; // Let Firebase generate and log the token
+      self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
 
       initializeAppCheck(app, {
-        provider: new ReCaptchaEnterpriseProvider('6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI'), // Dummy key for dev
+        provider: new ReCaptchaV3Provider(reCaptchaSiteKey),
         isTokenAutoRefreshEnabled: true,
       });
       console.log('App Check: Initialized in DEBUG mode');
 
-    } else if (reCaptchaSiteKey) {
-      // PRODUCTION: Use Real reCAPTCHA Enterprise
+    } else {
+      // PRODUCTION: reCAPTCHA v3 (matches App Check registration)
       initializeAppCheck(app, {
-        provider: new ReCaptchaEnterpriseProvider(reCaptchaSiteKey),
+        provider: new ReCaptchaV3Provider(reCaptchaSiteKey),
         isTokenAutoRefreshEnabled: true,
       });
-      console.log('App Check: Initialized with reCAPTCHA Enterprise');
+      console.log('App Check: Initialized with reCAPTCHA v3');
     }
   }
 } catch (appCheckError) {
