@@ -94,7 +94,7 @@ const ResumeList: React.FC = () => {
   };
 
   return (
-    <div className="min-h-full -m-4 md:-m-6">
+    <div className="-m-4 md:-m-6">
       {/* ── Header bar ──────────────────────────────────────── */}
       <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-lg border-b border-gray-200/60 dark:border-gray-700/60">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
