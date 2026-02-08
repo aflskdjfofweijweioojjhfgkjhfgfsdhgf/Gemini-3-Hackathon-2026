@@ -358,14 +358,6 @@ const ResumeCard: React.FC<ResumeCardProps> = ({
       <Check className="h-3.5 w-3.5" />
     </div>
 
-    {/* "New" badge */}
-    {isNew(resume.createdAt) && (
-      <div className="absolute top-3 left-3 z-10 flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-900/50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
-        <Zap className="h-2.5 w-2.5" />
-        New
-      </div>
-    )}
-
     {/* Card body */}
     <div className="flex-1 p-5">
       <div className="flex items-start gap-4">
@@ -373,9 +365,17 @@ const ResumeCard: React.FC<ResumeCardProps> = ({
           {resume.name.charAt(0).toUpperCase()}
         </div>
         <div className="flex-1 min-w-0">
-          <h3 className="text-base font-semibold text-gray-900 dark:text-white truncate">
-            {resume.name || 'Untitled Resume'}
-          </h3>
+          <div className="flex items-center gap-2">
+            <h3 className="text-base font-semibold text-gray-900 dark:text-white truncate">
+              {resume.name || 'Untitled Resume'}
+            </h3>
+            {isNew(resume.createdAt) && (
+              <span className="inline-flex items-center gap-0.5 shrink-0 rounded-full bg-amber-100 dark:bg-amber-900/50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                <Zap className="h-2.5 w-2.5" />
+                New
+              </span>
+            )}
+          </div>
           {resume.roleName && (
             <p className="text-sm text-gray-500 dark:text-gray-400 truncate flex items-center gap-1.5 mt-0.5">
               <Briefcase className="h-3.5 w-3.5" />
@@ -464,14 +464,6 @@ const FlowCard: React.FC<FlowCardProps> = ({ flow, onDelete, formatRelativeTime 
       onClick={() => navigate(`/resumes/flow/${flow.id}`)}
       className="group relative flex flex-col bg-white dark:bg-gray-800 rounded-2xl border-2 border-gray-100 dark:border-gray-700 shadow-sm hover:shadow-md transition-all overflow-hidden cursor-pointer"
     >
-      {/* "New" badge */}
-      {isNew(flow.createdAt) && (
-        <div className="absolute top-3 left-3 z-10 flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-900/50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
-          <Zap className="h-2.5 w-2.5" />
-          New
-        </div>
-      )}
-
       {/* Card body */}
       <div className="flex-1 p-5">
         <div className="flex items-start gap-4">
@@ -481,9 +473,17 @@ const FlowCard: React.FC<FlowCardProps> = ({ flow, onDelete, formatRelativeTime 
           </div>
 
           <div className="flex-1 min-w-0">
-            <h3 className="text-base font-semibold text-gray-900 dark:text-white truncate">
-              {flow.title || 'Untitled Flow'}
-            </h3>
+            <div className="flex items-center gap-2">
+              <h3 className="text-base font-semibold text-gray-900 dark:text-white truncate">
+                {flow.title || 'Untitled Flow'}
+              </h3>
+              {isNew(flow.createdAt) && (
+                <span className="inline-flex items-center gap-0.5 shrink-0 rounded-full bg-amber-100 dark:bg-amber-900/50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                  <Zap className="h-2.5 w-2.5" />
+                  New
+                </span>
+              )}
+            </div>
             <p className="text-sm text-gray-500 dark:text-gray-400 truncate flex items-center gap-1.5 mt-0.5">
               <GitMerge className="h-3.5 w-3.5" />
               {flow.sourceResumeCount} resume{flow.sourceResumeCount !== 1 ? 's' : ''}
