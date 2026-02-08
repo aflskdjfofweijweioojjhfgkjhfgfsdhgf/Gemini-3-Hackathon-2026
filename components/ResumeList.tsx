@@ -7,7 +7,7 @@ import {
   Edit3,
   GitMerge,
   Loader2,
-  MoreVertical,
+
   Plus,
   Sparkles,
   Trash2,
@@ -51,7 +51,7 @@ const ResumeList: React.FC = () => {
   const [resumes, setResumes] = useState<ResumeIndexEntry[]>([]);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
-  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [creatingFlow, setCreatingFlow] = useState(false);
   const navigate = useNavigate();
@@ -107,7 +107,6 @@ const ResumeList: React.FC = () => {
   const handleDeleteClick = (id: string) => {
     setDeleteTargetId(id);
     setShowDeleteDialog(true);
-    setOpenMenuId(null);
   };
 
   const handleConfirmDelete = async () => {
@@ -284,33 +283,6 @@ const ResumeList: React.FC = () => {
                           {formatRelativeTime(resume.updatedAt)}
                         </p>
                       </div>
-
-                      {/* Menu */}
-                      <div className="relative">
-                        <button
-                          onClick={(e) => { e.stopPropagation(); setOpenMenuId(openMenuId === resume.id ? null : resume.id); }}
-                          className="p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity"
-                        >
-                          <MoreVertical className="h-4 w-4" />
-                        </button>
-                        {openMenuId === resume.id && (
-                          <>
-                            <div
-                              className="fixed inset-0 z-10"
-                              onClick={() => setOpenMenuId(null)}
-                            />
-                            <div className="absolute right-0 top-8 z-20 w-36 rounded-lg bg-white dark:bg-gray-700 shadow-lg border border-gray-200 dark:border-gray-600 py-1">
-                              <button
-                                onClick={(e) => { e.stopPropagation(); handleDeleteClick(resume.id); }}
-                                className="flex w-full items-center gap-2 px-3 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                                Delete
-                              </button>
-                            </div>
-                          </>
-                        )}
-                      </div>
                     </div>
 
                     {/* Inline score badges from index data */}
@@ -355,6 +327,13 @@ const ResumeList: React.FC = () => {
                       <BarChart3 className="h-4 w-4" />
                       Insights
                     </Link>
+                    <div className="w-px self-stretch bg-gray-100 dark:bg-gray-700" />
+                    <button
+                      onClick={(e) => { e.stopPropagation(); handleDeleteClick(resume.id); }}
+                      className="flex items-center justify-center gap-2 px-4 py-3 text-sm font-medium text-gray-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
                   </div>
                 </div>
               );
