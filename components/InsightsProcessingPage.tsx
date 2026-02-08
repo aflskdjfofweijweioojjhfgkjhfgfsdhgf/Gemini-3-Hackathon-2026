@@ -19,13 +19,6 @@ interface InsightsProcessingState {
     resumeId: string;
 }
 
-/** Persona display names for progress messages. */
-const personaLabels: Record<Persona, string> = {
-    hr: 'HR Business Partner',
-    manager: 'Hiring Manager',
-    gemini: 'Gemini AI',
-};
-
 /**
  * Page 2 of the Insights flow — real-time analysis progress.
  *
@@ -68,7 +61,7 @@ const InsightsProcessingPage: React.FC = () => {
     }, [state, resumeNode]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const runAnalysis = async (input: InsightsProcessingState) => {
-        const personaName = personaLabels[input.persona];
+        const personaName = PERSONA_MAP[input.persona].name;
 
         // Step 1: Settings confirmed
         setSteps([

@@ -11,15 +11,6 @@ import { useAuth } from '../context/AuthContext';
 import { onIndexChange } from '../services/firestoreService';
 import { Persona, ResumeIndexEntry } from '../types';
 
-/** Persona label map for readable display. */
-const PERSONA_LABELS: Record<Persona, string> = {
-    recruiter: 'Recruiter',
-    hiring_manager: 'Hiring Manager',
-    technical_reviewer: 'Technical',
-    executive: 'Executive',
-    career_coach: 'Career Coach',
-};
-
 /**
  * Minimal, utility-first home dashboard.
  * Uses a realtime listener so stats and recent resumes update live.
@@ -61,7 +52,7 @@ const HomePage: React.FC = () => {
         let best: { score: number; persona: string } | null = null;
         for (const [p, s] of Object.entries(entry.latestScores)) {
             if (s !== undefined && (!best || s > best.score)) {
-                best = { score: s, persona: PERSONA_LABELS[p as Persona] || p };
+                best = { score: s, persona: PERSONA_MAP[p as Persona]?.name || p };
             }
         }
         return best;
