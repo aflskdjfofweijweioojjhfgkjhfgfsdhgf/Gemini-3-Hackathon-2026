@@ -38,15 +38,15 @@ const getEnv = (key: string): string | undefined => {
 };
 
 // --- Configuration ---
-// Using placeholder values prevents the app from crashing entirely if env vars are missing.
-// Auth operations will still fail with network errors, but the UI can handle that.
+// Firebase client config values are public by design — security is enforced
+// server-side via Security Rules and App Check, not by hiding these keys.
 const firebaseConfig = {
-  apiKey: getEnv("FIREBASE_API_KEY") || "AIzaSy_DUMMY_KEY_FOR_INITIALIZATION",
-  authDomain: getEnv("FIREBASE_AUTH_DOMAIN") || "demo-project.firebaseapp.com",
-  projectId: getEnv("FIREBASE_PROJECT_ID") || "demo-project",
-  storageBucket: getEnv("FIREBASE_STORAGE_BUCKET") || "demo-project.appspot.com",
-  messagingSenderId: getEnv("FIREBASE_MESSAGING_SENDER_ID") || "123456789",
-  appId: getEnv("FIREBASE_APP_ID") || "1:123456789:web:abc12345",
+  apiKey: "AIzaSyBKjiFY4vYJzig4VoJ2glVAlIMc1Dq0Dac",
+  authDomain: "authcareers.firebaseapp.com",
+  projectId: "authcareers",
+  storageBucket: "authcareers.firebasestorage.app",
+  messagingSenderId: "986505646432",
+  appId: "1:986505646432:web:a9d7a86cc8a5370a934e05",
 };
 
 // --- Singleton Initialization ---
@@ -72,7 +72,7 @@ if (!getApps().length) {
 // Initialize App Check BEFORE other services
 try {
   if (typeof window !== 'undefined') {
-    const reCaptchaSiteKey = getEnv('FIREBASE_RECAPTCHA_SITE_KEY');
+    const reCaptchaSiteKey = '6LcUFWIsAAAAABannBC2lBKj6DXtsxwRC8lLPwUx';
 
     if (import.meta.env.DEV) {
       // DEVELOPMENT: Use Debug Token (bypasses reCAPTCHA domain check)
