@@ -16,6 +16,7 @@ import { httpsCallable } from 'firebase/functions';
 import {
     DEFAULT_SUBSCRIPTION,
     DocumentType,
+    FlowDoc,
     InsightSnapshot,
     LegalConsent,
     NodeSummary,
@@ -892,6 +893,64 @@ export async function getFeedbackById(
         return snap.exists() ? (snap.data() as StoredFeedback) : null;
     } catch (error) {
         console.error('[firestoreService] getFeedbackById failed:', error);
+        return null;
+    }
+}
+
+// ============================================================
+// Flows
+// ============================================================
+
+/**
+ * Returns the Firestore collection reference for a user's flows.
+ *
+ * Path: `users/{uid}/flows`
+ */
+function flowsCol(uid: string) {
+    return collection(db, 'users', uid, 'flows');
+}
+
+/**
+ * Returns the Firestore document reference for a single flow.
+ *
+ * Path: `users/{uid}/flows/{flowId}`
+ */
+function flowDoc(uid: string, flowId: string) {
+    return doc(db, 'users', uid, 'flows', flowId);
+}
+
+/**
+ * Creates a new flow document in Firestore.
+ *
+ * @param flow - The complete FlowDoc to persist
+ * @returns true if the write succeeded
+ */
+export async function createFlow(flow: FlowDoc): Promise<boolean> {
+    try {
+        await setDoc(flowDoc(flow.uid, flow.id), flow);
+        return true;
+    } catch (error) {
+        console.error('[firestoreService] createFlow failed:', error);
+        return false;
+    }
+}
+
+/**
+ * Reads a single flow document from Firestore.
+ *
+ * @param uid - Firebase user ID
+ * @param flowId - The flow document ID
+ * @returns The FlowDoc, or null if not found
+ */
+export async function getFlow(
+    uid: string,
+    flowId: string,
+): Promise<FlowDoc | null> {
+    try {
+        const snap = await getDoc(flowDoc(uid, flowId));
+        return snap.exists() ? (snap.data() as FlowDoc) : null;
+    } catch (error) {
+        console.error('[firestoreService] getFlow failed:', error);
         return null;
     }
 }

@@ -5,6 +5,7 @@ import AuthPage from './components/AuthPage';
 import ConsentFlowPage from './components/ConsentFlowPage';
 import CookiePolicyPage from './components/CookiePolicyPage';
 import Editor from './components/Editor';
+import FlowPage from './components/FlowPage';
 import HomePage from './components/HomePage';
 import InsightsListPage from './components/InsightsListPage';
 import InsightsProcessingPage from './components/InsightsProcessingPage';
@@ -172,6 +173,20 @@ const App: React.FC = () => {
                     <RequireLegalConsent>
                       <SidebarLayout>
                         <InsightsResultsPage />
+                      </SidebarLayout>
+                    </RequireLegalConsent>
+                  </RequireAuth>
+                }
+              />
+
+              {/* Flow page — receives selected resume IDs */}
+              <Route
+                path="/resumes/flow/:flowId"
+                element={
+                  <RequireAuth>
+                    <RequireLegalConsent>
+                      <SidebarLayout>
+                        <FlowPage />
                       </SidebarLayout>
                     </RequireLegalConsent>
                   </RequireAuth>

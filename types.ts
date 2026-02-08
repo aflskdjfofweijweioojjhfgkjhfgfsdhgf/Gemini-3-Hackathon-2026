@@ -552,3 +552,25 @@ export const DEFAULT_SUBSCRIPTION: SubscriptionInfo = {
   cancel_at_period_end: false,
 };
 
+// --- Flow Types ---
+
+/**
+ * A flow document linking one or more resume nodes for combined processing.
+ * All source resumes sit at hierarchy level 0.
+ *
+ * Stored in `users/{uid}/flows/{flowId}`.
+ */
+export interface FlowDoc {
+  /** Unique identifier (UUID) */
+  id: string;
+  /** Firebase user ID of the owner */
+  uid: string;
+  /** Resume node IDs included in this flow (all at hierarchy level 0) */
+  sourceResumeIds: string[];
+  /** User-facing title, auto-generated or user-provided */
+  title: string;
+  /** When this flow was created (Unix ms) */
+  createdAt: number;
+  /** When this flow was last modified (Unix ms) */
+  updatedAt: number;
+}
