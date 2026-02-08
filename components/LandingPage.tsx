@@ -24,9 +24,9 @@ const LandingPage: React.FC = () => {
           {/* Background image — subtle texture behind hero text */}
           <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
             <img
-              src="/images/generative flower.png"
+              src="/images/generative%20flower.png"
               alt=""
-              className="absolute inset-0 w-full h-full object-cover opacity-[0.07] dark:opacity-[0.12] blur-sm scale-110"
+              className="absolute inset-0 w-full h-full object-cover opacity-[0.15] dark:opacity-[0.20] blur-sm scale-110"
             />
             {/* Top gradient fade */}
             <div className="absolute inset-0 bg-gradient-to-b from-white via-white/80 to-transparent dark:from-gray-900 dark:via-gray-900/80 dark:to-transparent" />
