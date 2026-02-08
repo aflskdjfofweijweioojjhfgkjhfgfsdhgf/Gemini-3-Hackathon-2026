@@ -3,7 +3,7 @@ import { getApp } from 'firebase/app';
 import type { NumberedLine, RawTextSnapshot } from '../types';
 
 /**
- * Calls the `raw_text_extraction` server prompt template via Firebase AI Logic.
+ * Calls the `raw-text-extraction` server prompt template via Firebase AI Logic.
  *
  * Streams the response from Gemini, then assigns 1-based line numbers
  * client-side and returns the complete {@link RawTextSnapshot} ready for
@@ -27,7 +27,7 @@ export async function extractRawText(
     console.log(`[rawTextService] Extracting raw text. mimeType=${mimeType}, fileName=${fileName ?? '(none)'}`);
 
     // Call the server prompt template — streaming aggregates to final result
-    const result = await model.generateContent('raw_text_extraction', {
+    const result = await model.generateContent('raw-text-extraction', {
         data,
         mimeType,
         ...(fileName ? { fileName } : {}),
@@ -35,7 +35,7 @@ export async function extractRawText(
 
     const responseText = result.response.text();
     if (!responseText) {
-        throw new Error('[rawTextService] Empty response from raw_text_extraction template');
+        throw new Error('[rawTextService] Empty response from raw-text-extraction template');
     }
 
     const parsed = JSON.parse(responseText) as {
