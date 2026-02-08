@@ -598,6 +598,8 @@ export interface FlowDoc {
   sourceResumeIds: string[];
   /** User-facing title, auto-generated or user-provided */
   title: string;
+  /** Optional description of the flow's purpose */
+  description?: string;
   /** When this flow was created (Unix ms) */
   createdAt: number;
   /** When this flow was last modified (Unix ms) */
@@ -617,6 +619,8 @@ export interface FlowIndexEntry {
   uid: string;
   /** User-facing title */
   title: string;
+  /** Optional description of the flow's purpose */
+  description?: string;
   /** Number of source resumes in this flow */
   sourceResumeCount: number;
   /** When this flow was created (Unix ms) */
