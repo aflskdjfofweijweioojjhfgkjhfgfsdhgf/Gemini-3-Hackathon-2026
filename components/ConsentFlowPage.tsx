@@ -1,5 +1,5 @@
 import { CheckCircle, ChevronRight, Loader2, ScrollText, Shield } from 'lucide-react';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { APP_NAME } from '../constants';
 import { useAuth } from '../context/AuthContext';
@@ -81,17 +81,12 @@ const ConsentFlowPage: React.FC = () => {
     useEffect(() => {
         setScrolledToBottom(false);
         setChecked(false);
+
+        // Cross-origin iframes don't propagate scroll events to the parent,
+        // so we enable the controls after a short reading delay instead.
+        const timer = setTimeout(() => setScrolledToBottom(true), 3000);
+        return () => clearTimeout(timer);
     }, [currentStep]);
-
-    // ── Scroll tracking ──────────────────────────────────────
-
-    const handleScroll = useCallback(() => {
-        const el = scrollContainerRef.current;
-        if (!el) return;
-        const threshold = 50;
-        const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < threshold;
-        if (atBottom) setScrolledToBottom(true);
-    }, []);
 
     // ── Accept & save ────────────────────────────────────────
 
@@ -181,7 +176,6 @@ const ConsentFlowPage: React.FC = () => {
                 {/* Scrollable document container */}
                 <div
                     ref={scrollContainerRef}
-                    onScroll={handleScroll}
                     className="flex-1 min-h-[400px] max-h-[55vh] overflow-y-auto rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-sm"
                 >
                     <iframe
