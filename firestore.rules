@@ -71,8 +71,12 @@ service cloud.firestore {
           && isString(request.resource.data.documentType)
           && isString(request.resource.data.acceptedAt);
 
-        // Consent records are immutable — no updates or deletes
-        allow update: if false;
+        // Owner can re-accept (overwrite) an existing consent record
+        allow update: if isOwner(userId)
+          && isString(request.resource.data.documentType)
+          && isString(request.resource.data.acceptedAt);
+
+        // Consent records cannot be deleted from client
         allow delete: if false;
       }
 
