@@ -1,6 +1,8 @@
 import {
+    addEdge,
     Background,
     BackgroundVariant,
+    type Connection,
     Controls,
     type Edge,
     Handle,
@@ -9,9 +11,12 @@ import {
     Position,
     ReactFlow,
     ReactFlowProvider,
+    useEdgesState,
+    useNodesState,
     useReactFlow,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
+import ELK from 'elkjs/lib/elk.bundled.js';
 import {
     Award,
     BookOpen,
@@ -30,36 +35,78 @@ import {
     Wrench,
     Zap,
 } from 'lucide-react';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import { FlowDoc, ResumeIndexEntry, ResumeNode as ResumeNodeType } from '../types';
 import ResumeCard from './ResumeCard';
 
-// ── Layout constants ────────────────────────────────────────
+// ── Layout constants (node dimensions for ELK) ─────────────────
 
-const COL_X = {
-    flow: 0,
-    resumes: 480,
-    sections: 980,
-    output: 1550,
-};
-
-const RESUME_ROW_GAP = 300;
-const SECTION_ROW_GAP = 100;
 const FLOW_NODE_W = 260;
+const FLOW_NODE_H = 120;
 const RESUME_NODE_W = 380;
+const RESUME_NODE_H = 180;
+/** Width of child / grandchild nodes in the children column. */
+const CHILD_NODE_W = 340;
+const CHILD_NODE_H = 36;
+const GRANDCHILD_NODE_W = 300;
+const GRANDCHILD_NODE_H = 28;
 const SECTION_GROUP_W = 280;
 const SECTION_GROUP_H = 70;
 const SECTION_CHILD_PAD = 10;
-/** Height of each level-1 child node row. */
-const CHILD_ROW_H = 44;
-/** Height of each level-2 grandchild node row. */
-const GRANDCHILD_ROW_H = 34;
-/** Vertical padding before first child under an expanded resume card. */
-const CHILD_START_OFFSET = 40;
-/** X offset for child nodes relative to the resume card. */
-const CHILD_X_OFFSET = 20;
-/** X offset for grandchild nodes relative to the resume card. */
-const GRANDCHILD_X_OFFSET = 40;
+const STRUCTURED_RESUME_W = 280;
+const STRUCTURED_RESUME_H = 160;
+
+// ── ELK layout engine ────────────────────────────────────
+
+const elk = new ELK();
+
+/** ELK options for a horizontal layered layout (left → right). */
+const ELK_OPTIONS: Record<string, string> = {
+    'elk.algorithm': 'layered',
+    'elk.direction': 'RIGHT',
+    'elk.layered.spacing.nodeNodeBetweenLayers': '120',
+    'elk.spacing.nodeNode': '40',
+    'elk.layered.nodePlacement.strategy': 'SIMPLE',
+};
+
+/**
+ * Runs ELK layout on a set of React Flow nodes and edges.
+ * Returns a new array of nodes with computed positions and edges passed through.
+ */
+async function getLayoutedElements(
+    nodes: Node[],
+    edges: Edge[],
+): Promise<{ nodes: Node[]; edges: Edge[] }> {
+    const graph = {
+        id: 'root',
+        layoutOptions: ELK_OPTIONS,
+        children: nodes.map((node) => ({
+            ...node,
+            targetPosition: 'left',
+            sourcePosition: 'right',
+            width: (node.style?.width as number) ?? (node.width as number) ?? 150,
+            height: (node.style?.height as number) ?? (node.height as number) ?? 50,
+        })),
+        edges: edges.map((e) => ({
+            id: e.id,
+            sources: [e.source],
+            targets: [e.target],
+        })),
+    };
+
+    const layoutedGraph = await elk.layout(graph);
+
+    return {
+        nodes: (layoutedGraph.children ?? []).map((elkNode) => {
+            const original = nodes.find((n) => n.id === elkNode.id)!;
+            return {
+                ...original,
+                position: { x: elkNode.x ?? 0, y: elkNode.y ?? 0 },
+            };
+        }),
+        edges,
+    };
+}
 
 // ── Section block definitions ───────────────────────────────
 
@@ -256,6 +303,11 @@ const ResumeCardNode: React.FC<NodeProps<Node<ResumeNodeData>>> = ({ data }) => 
             position={Position.Left}
             className="!w-3 !h-3 !bg-gray-400 !border-2 !border-gray-300 dark:!border-gray-600"
         />
+        <Handle
+            type="source"
+            position={Position.Right}
+            className="!w-3 !h-3 !bg-gray-400 !border-2 !border-gray-300 dark:!border-gray-600"
+        />
         <ResumeCard resume={data.resume} uid={data.uid} />
         {/* Expand/collapse toggle — only if there are children to show */}
         {data.childCount > 0 && (
@@ -292,8 +344,13 @@ const ResumeChildNode: React.FC<NodeProps<Node<ResumeChildData>>> = ({ data }) =
     const colorCls = SECTION_COLOR[data.sectionKey] ?? 'text-gray-400';
     return (
         <div className="flex items-center gap-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-1.5 shadow-sm cursor-pointer"
-            style={{ width: RESUME_NODE_W - 40, maxWidth: RESUME_NODE_W - 40 }}
+            style={{ width: CHILD_NODE_W, maxWidth: CHILD_NODE_W }}
         >
+            <Handle
+                type="target"
+                position={Position.Left}
+                className="!w-2.5 !h-2.5 !bg-gray-300 dark:!bg-gray-600 !border-2 !border-gray-200 dark:!border-gray-700"
+            />
             <Icon className={`h-3.5 w-3.5 shrink-0 ${colorCls}`} />
             <span className="text-xs text-gray-700 dark:text-gray-300 truncate flex-1">
                 {data.label}
@@ -324,8 +381,13 @@ const ResumeGrandchildNode: React.FC<NodeProps<Node<ResumeGrandchildData>>> = ({
     const colorCls = SECTION_COLOR[data.sectionKey] ?? 'text-gray-400';
     return (
         <div className="flex items-center gap-2 rounded-md border border-gray-100 dark:border-gray-700/60 bg-gray-50 dark:bg-gray-800/80 px-2.5 py-1 shadow-xs"
-            style={{ width: RESUME_NODE_W - 60, maxWidth: RESUME_NODE_W - 60 }}
+            style={{ width: GRANDCHILD_NODE_W, maxWidth: GRANDCHILD_NODE_W }}
         >
+            <Handle
+                type="target"
+                position={Position.Left}
+                className="!w-2 !h-2 !bg-gray-200 dark:!bg-gray-700 !border-2 !border-gray-100 dark:!border-gray-700"
+            />
             <span className={`text-[10px] shrink-0 ${colorCls}`}>•</span>
             <span className="text-[11px] text-gray-600 dark:text-gray-400 truncate flex-1">
                 {data.label}
@@ -345,9 +407,14 @@ const SectionGroupNode: React.FC<NodeProps<Node<SectionGroupData>>> = ({ data })
     const Icon = ICON_MAP[data.iconKey] ?? FileText;
     return (
         <div
-            className="rounded-xl border-2 border-dashed border-gray-300 dark:border-gray-600 bg-white/60 dark:bg-gray-800/40 backdrop-blur-sm"
+            className="rounded-xl border-2 border-dashed border-gray-300 dark:border-gray-600 bg-white/60 dark:bg-gray-800/40 backdrop-blur-sm relative"
             style={{ width: SECTION_GROUP_W, height: SECTION_GROUP_H }}
         >
+            <Handle
+                type="target"
+                position={Position.Left}
+                className="!w-2.5 !h-2.5 !bg-gray-300 dark:!bg-gray-600 !border-2 !border-gray-200 dark:!border-gray-700"
+            />
             <div className="absolute -top-3 left-3 flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
                 <div className={`flex h-4 w-4 items-center justify-center rounded ${data.colorBg}`}>
                     <Icon className={`h-2.5 w-2.5 ${data.colorText}`} />
@@ -356,6 +423,11 @@ const SectionGroupNode: React.FC<NodeProps<Node<SectionGroupData>>> = ({ data })
                     {data.label}
                 </span>
             </div>
+            <Handle
+                type="source"
+                position={Position.Right}
+                className="!w-2.5 !h-2.5 !bg-gray-300 dark:!bg-gray-600 !border-2 !border-gray-200 dark:!border-gray-700"
+            />
         </div>
     );
 };
@@ -441,14 +513,17 @@ export interface FlowCanvasProps {
 }
 
 /**
- * 4-column infinite canvas with expandable resume nodes.
+ * 5-column infinite canvas with expandable resume nodes, laid out by ELK.js.
  *
- * Flow → Resume Cards → Children (expandable to grandchildren) → Section Blocks → Structured Resume
+ * Flow → Resume Cards → Children → Section Blocks → Structured Resume
  *
  * Two-level expansion:
  * - Level 0: Resume card → click to expand level-1 children (e.g. jobs, skills)
  * - Level 1: Child node → click to expand level-2 grandchildren (e.g. responsibilities)
  *   Only children with sub-items show the expand chevron.
+ *
+ * ELK's layered algorithm (direction: RIGHT) automatically computes optimal
+ * positions for all nodes based on the edge graph.
  */
 const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, activeFilters }) => {
     /** Set of expanded resume card IDs (level 0 → level 1). */
@@ -483,56 +558,41 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
         return map;
     }, [fullNodes]);
 
-    const { nodes, edges } = useMemo(() => {
+    /**
+     * Build the unpositioned graph (nodes + edges) from the current state.
+     * Positions are placeholder {0,0} — ELK will compute the real ones.
+     * Each node carries `width` and `height` for ELK to use.
+     */
+    const { initialNodes, initialEdges } = useMemo(() => {
         const allNodes: Node[] = [];
         const allEdges: Edge[] = [];
 
         const activeFilterArr = Array.from(activeFilters);
         const filteredBlocks = SECTION_BLOCKS.filter(b => activeFilters.has(b.key));
 
-        // ── Calculate resume column total height ─────────────
-        let resumeColH = 0;
-        resumes.forEach((r) => {
-            const expanded = expandedResumes.has(r.id);
-            const children = childrenByResume.get(r.id) ?? [];
-            const filteredChildren = children.filter(c => activeFilters.has(c.sectionKey));
-            let expandedH = 0;
-            if (expanded) {
-                filteredChildren.forEach(child => {
-                    expandedH += CHILD_ROW_H;
-                    if (expandedChildren.has(child.id) && child.subItems.length > 0) {
-                        expandedH += child.subItems.length * GRANDCHILD_ROW_H;
-                    }
-                });
-                expandedH += CHILD_START_OFFSET;
-            }
-            resumeColH += RESUME_ROW_GAP + expandedH;
-        });
-        const sectionColH = filteredBlocks.length * SECTION_ROW_GAP;
-        const maxColH = Math.max(resumeColH, sectionColH, 400);
-
-        // ── Column 0: Flow root ─────────────────────────────
-        const flowY = Math.max(0, (maxColH - 160) / 2);
+        // ── Flow root ───────────────────────────────────────
         allNodes.push({
             id: 'flow-root',
             type: 'flowRoot',
-            position: { x: COL_X.flow, y: flowY },
+            position: { x: 0, y: 0 },
             data: { title: flow.title, resumeCount: resumes.length },
             draggable: false,
             selectable: false,
+            width: FLOW_NODE_W,
+            height: FLOW_NODE_H,
         });
 
-        // ── Column 1: Resume cards + children + grandchildren
-        let resumeY = Math.max(0, (maxColH - resumeColH) / 2);
+        // ── Resume cards ────────────────────────────────────
         resumes.forEach((r) => {
             const isExpanded = expandedResumes.has(r.id);
             const children = childrenByResume.get(r.id) ?? [];
             const filteredChildren = children.filter(c => activeFilters.has(c.sectionKey));
+            const resumeNodeId = `resume-${r.id}`;
 
             allNodes.push({
-                id: `resume-${r.id}`,
+                id: resumeNodeId,
                 type: 'resumeCard',
-                position: { x: COL_X.resumes, y: resumeY },
+                position: { x: 0, y: 0 },
                 data: {
                     resume: r,
                     uid,
@@ -542,30 +602,29 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
                 },
                 draggable: false,
                 selectable: false,
+                width: RESUME_NODE_W,
+                height: RESUME_NODE_H,
             });
 
+            // Flow root → resume card edge
             allEdges.push({
                 id: `edge-flow-${r.id}`,
                 source: 'flow-root',
-                target: `resume-${r.id}`,
+                target: resumeNodeId,
                 type: 'smoothstep',
                 animated: true,
                 style: { stroke: '#818cf8', strokeWidth: 2 },
             });
 
-            // Expanded level-1 children
+            // ── Expanded children ───────────────────────────
             if (isExpanded) {
-                let childY = resumeY + RESUME_ROW_GAP - 60;
                 filteredChildren.forEach((child) => {
                     const isChildExpanded = expandedChildren.has(child.id) && child.subItems.length > 0;
 
                     allNodes.push({
                         id: child.id,
                         type: 'resumeChild',
-                        position: {
-                            x: COL_X.resumes + CHILD_X_OFFSET,
-                            y: childY,
-                        },
+                        position: { x: 0, y: 0 },
                         data: {
                             label: child.label,
                             sectionKey: child.sectionKey,
@@ -575,55 +634,57 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
                         },
                         draggable: false,
                         selectable: false,
+                        width: CHILD_NODE_W,
+                        height: CHILD_NODE_H,
                     });
 
-                    childY += CHILD_ROW_H;
+                    // Resume card → child edge
+                    allEdges.push({
+                        id: `edge-rc-${child.id}`,
+                        source: resumeNodeId,
+                        target: child.id,
+                        type: 'smoothstep',
+                        animated: true,
+                        style: { stroke: '#a78bfa', strokeWidth: 1.5 },
+                    });
 
-                    // Expanded level-2 grandchildren (sub-items)
+                    // Expanded level-2 grandchildren
                     if (isChildExpanded) {
                         child.subItems.forEach((sub, si) => {
+                            const gcId = `${child.id}-sub-${si}`;
                             allNodes.push({
-                                id: `${child.id}-sub-${si}`,
+                                id: gcId,
                                 type: 'resumeGrandchild',
-                                position: {
-                                    x: COL_X.resumes + GRANDCHILD_X_OFFSET,
-                                    y: childY,
-                                },
+                                position: { x: 0, y: 0 },
                                 data: { label: sub, sectionKey: child.sectionKey },
                                 draggable: false,
                                 selectable: false,
+                                width: GRANDCHILD_NODE_W,
+                                height: GRANDCHILD_NODE_H,
                             });
-                            childY += GRANDCHILD_ROW_H;
+
+                            // Child → grandchild edge
+                            allEdges.push({
+                                id: `edge-gc-${gcId}`,
+                                source: child.id,
+                                target: gcId,
+                                type: 'smoothstep',
+                                style: { stroke: '#c4b5fd', strokeWidth: 1 },
+                            });
                         });
                     }
                 });
             }
-
-            // Advance Y for next resume card
-            let expandedH = 0;
-            if (isExpanded) {
-                filteredChildren.forEach(child => {
-                    expandedH += CHILD_ROW_H;
-                    if (expandedChildren.has(child.id) && child.subItems.length > 0) {
-                        expandedH += child.subItems.length * GRANDCHILD_ROW_H;
-                    }
-                });
-                expandedH += CHILD_START_OFFSET;
-            }
-            resumeY += RESUME_ROW_GAP + expandedH;
         });
 
-        // ── Column 2: Section block groups (filtered) ───────
-        const sectionStartY = Math.max(0, (maxColH - sectionColH) / 2);
-        filteredBlocks.forEach((block, i) => {
+        // ── Section block groups (filtered) ─────────────────
+        filteredBlocks.forEach((block) => {
             const groupId = `section-group-${block.key}`;
-            const childId = `section-child-${block.key}`;
-            const groupY = sectionStartY + i * SECTION_ROW_GAP;
 
             allNodes.push({
                 id: groupId,
                 type: 'sectionGroup',
-                position: { x: COL_X.sections, y: groupY },
+                position: { x: 0, y: 0 },
                 data: {
                     label: block.label,
                     iconKey: block.key,
@@ -632,33 +693,36 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
                 },
                 draggable: false,
                 selectable: false,
+                width: SECTION_GROUP_W,
+                height: SECTION_GROUP_H,
                 style: { width: SECTION_GROUP_W, height: SECTION_GROUP_H },
             });
 
-            allNodes.push({
-                id: childId,
-                type: 'sectionPlaceholder',
-                position: { x: SECTION_CHILD_PAD, y: SECTION_CHILD_PAD + 12 },
-                data: { label: block.hasData ? `Empty ${block.label}` : `${block.label} (coming soon)` },
-                parentId: groupId,
-                extent: 'parent' as const,
-                draggable: false,
-                selectable: false,
+            // Section → structured resume edge
+            allEdges.push({
+                id: `edge-sec-${block.key}`,
+                source: groupId,
+                target: 'structured-resume',
+                targetHandle: `in-${block.key}`,
+                type: 'smoothstep',
+                animated: true,
+                style: { stroke: '#6ee7b7', strokeWidth: 1.5 },
             });
         });
 
-        // ── Column 3: Structured Resume output node ─────────
-        const outputY = Math.max(0, (maxColH - 160) / 2);
+        // ── Structured Resume output node ───────────────────
         allNodes.push({
             id: 'structured-resume',
             type: 'structuredResume',
-            position: { x: COL_X.output, y: outputY },
+            position: { x: 0, y: 0 },
             data: { sectionCount: filteredBlocks.length, activeFilters: activeFilterArr },
             draggable: false,
             selectable: false,
+            width: STRUCTURED_RESUME_W,
+            height: STRUCTURED_RESUME_H,
         });
 
-        return { nodes: allNodes, edges: allEdges };
+        return { initialNodes: allNodes, initialEdges: allEdges };
     }, [flow, resumes, uid, expandedResumes, expandedChildren, childrenByResume, activeFilters]);
 
     /** Handle clicks on both resume cards (level 0) and child nodes (level 1). */
@@ -672,9 +736,9 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
 
     return (
         <ReactFlowProvider>
-            <FlowCanvasInner
-                nodes={nodes}
-                edges={edges}
+            <LayoutFlow
+                initialNodes={initialNodes}
+                initialEdges={initialEdges}
                 nodeTypes={nodeTypes}
                 handleNodeClick={handleNodeClick}
             />
@@ -682,21 +746,45 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
     );
 };
 
-/** Inner component so we can use `useReactFlow()` inside the provider. */
-const FlowCanvasInner: React.FC<{
-    nodes: Node[];
-    edges: Edge[];
+/**
+ * Inner component that runs ELK layout and renders the React Flow canvas.
+ * Uses `useReactFlow()` inside the provider and manages positioned state.
+ */
+const LayoutFlow: React.FC<{
+    initialNodes: Node[];
+    initialEdges: Edge[];
     nodeTypes: Record<string, React.ComponentType<NodeProps<Node>>>;
     handleNodeClick: (_event: React.MouseEvent, node: Node) => void;
-}> = ({ nodes, edges, nodeTypes, handleNodeClick }) => {
+}> = ({ initialNodes, initialEdges, nodeTypes, handleNodeClick }) => {
+    const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
+    const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
     const { fitView } = useReactFlow();
 
-    /** Re-fit the viewport whenever the node set changes (expand / collapse). */
-    useEffect(() => {
-        // Small delay lets React Flow measure new nodes before fitting.
-        const id = setTimeout(() => fitView({ padding: 0.15, duration: 200 }), 50);
-        return () => clearTimeout(id);
-    }, [nodes.length, fitView]);
+    /** Handle new connections drawn by the user. */
+    const onConnect = useCallback(
+        (connection: Connection) => {
+            setEdges((eds) => addEdge(
+                { ...connection, type: 'smoothstep', animated: true },
+                eds,
+            ));
+        },
+        [setEdges],
+    );
+
+    /** Run ELK layout whenever the graph structure changes. */
+    useLayoutEffect(() => {
+        getLayoutedElements(initialNodes, initialEdges).then(
+            ({ nodes: layoutedNodes, edges: layoutedEdges }) => {
+                setNodes(layoutedNodes);
+                setEdges(layoutedEdges);
+
+                // Fit view after layout settles
+                window.requestAnimationFrame(() => {
+                    setTimeout(() => fitView({ padding: 0.15, duration: 300 }), 50);
+                });
+            },
+        );
+    }, [initialNodes, initialEdges, setNodes, setEdges, fitView]);
 
     return (
         <div className="w-full h-full">
@@ -704,10 +792,13 @@ const FlowCanvasInner: React.FC<{
                 nodes={nodes}
                 edges={edges}
                 nodeTypes={nodeTypes}
-                nodesDraggable={false}
-                nodesConnectable={false}
-                elementsSelectable={false}
+                onNodesChange={onNodesChange}
+                onEdgesChange={onEdgesChange}
+                onConnect={onConnect}
                 onNodeClick={handleNodeClick}
+                nodesDraggable={false}
+                nodesConnectable
+                elementsSelectable={false}
                 panOnScroll
                 fitView
                 fitViewOptions={{ padding: 0.15 }}
@@ -731,3 +822,5 @@ const FlowCanvasInner: React.FC<{
 };
 
 export default FlowCanvas;
+
+
