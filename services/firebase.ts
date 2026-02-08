@@ -70,8 +70,8 @@ if (!getApps().length) {
 // than to export undefined variables that crash React components later.
 
 // Initialize App Check BEFORE other services
-// Key source: Firebase Console → Authentication → Identity Platform
-const RECAPTCHA_SITE_KEY = '6LcUFWIsAAAAABannBC2lBKj6DXtsxwRC8lLPwUx';
+// Key source: New reCAPTCHA v3 key pair (site key here, secret key in Firebase Console → App Check)
+const RECAPTCHA_SITE_KEY = '6LdKOGQsAAAAAJ6ZKCgNCsrucvZyBNb7J3h27a4k';
 
 try {
   if (typeof window !== 'undefined') {
