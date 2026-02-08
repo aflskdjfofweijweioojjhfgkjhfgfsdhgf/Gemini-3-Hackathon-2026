@@ -1,5 +1,6 @@
 import { getAI, getTemplateGenerativeModel, GoogleAIBackend } from 'firebase/ai';
 import { getApp } from 'firebase/app';
+import { Err, Ok, type Result } from '../result';
 import type { RawTextSnapshot } from '../types';
 
 /**
@@ -248,69 +249,72 @@ export interface ExtractionMetadata {
  * is accounted for and grouped into semantic blocks.
  *
  * @param rawTextSnapshot - The complete raw text extraction from Step 0
- * @returns A fully structured resume in JSON Resume Language
- * @throws If the template call fails or returns an unparseable response
+ * @returns `Ok(StructuredResumeResponse)` on success, `Err(Error)` on failure
  */
 export async function parseStructuredResume(
     rawTextSnapshot: RawTextSnapshot
-): Promise<StructuredResumeResponse> {
-    const app = getApp();
-    const ai = getAI(app, { backend: new GoogleAIBackend() });
-    const model = getTemplateGenerativeModel(ai);
+): Promise<Result<StructuredResumeResponse>> {
+    try {
+        const app = getApp();
+        const ai = getAI(app, { backend: new GoogleAIBackend() });
+        const model = getTemplateGenerativeModel(ai);
 
-    console.log(
-        `[structuredResumeService] Parsing ${rawTextSnapshot.lineCount} lines into structured resume. ` +
-        `contentType=${rawTextSnapshot.contentType ?? 'unknown'}, language=${rawTextSnapshot.language ?? 'unknown'}`
-    );
+        console.log(
+            `[structuredResumeService] Parsing ${rawTextSnapshot.lineCount} lines into structured resume. ` +
+            `contentType=${rawTextSnapshot.contentType ?? 'unknown'}, language=${rawTextSnapshot.language ?? 'unknown'}`
+        );
 
-    // Serialize numbered lines as JSON string for the template input
-    const numberedLinesJson = JSON.stringify(rawTextSnapshot.numberedLines);
+        // Serialize numbered lines as JSON string for the template input
+        const numberedLinesJson = JSON.stringify(rawTextSnapshot.numberedLines);
 
-    const result = await model.generateContent('structured-resume-parsing', {
-        numberedLines: numberedLinesJson,
-        lineCount: rawTextSnapshot.lineCount,
-        ...(rawTextSnapshot.contentType ? { contentType: rawTextSnapshot.contentType } : {}),
-        ...(rawTextSnapshot.language ? { language: rawTextSnapshot.language } : {}),
-    });
+        const result = await model.generateContent('structured-resume-parsing', {
+            numberedLines: numberedLinesJson,
+            lineCount: rawTextSnapshot.lineCount,
+            ...(rawTextSnapshot.contentType ? { contentType: rawTextSnapshot.contentType } : {}),
+            ...(rawTextSnapshot.language ? { language: rawTextSnapshot.language } : {}),
+        });
 
-    let responseText = result.response.text();
-    if (!responseText) {
-        throw new Error('[structuredResumeService] Empty response from structured-resume-parsing template');
-    }
-
-    // Strip markdown code fences if the model wraps the JSON (common with format: text)
-    responseText = responseText.trim();
-    if (responseText.startsWith('```')) {
-        responseText = responseText.replace(/^```(?:json)?\s*\n?/, '').replace(/\n?```\s*$/, '');
-    }
-
-    const parsed = JSON.parse(responseText) as StructuredResumeResponse;
-
-    // Validate that every line is accounted for in the points array
-    const pointLineNumbers = new Set(parsed.points.map(p => p.lineNumber));
-    const missingLines: number[] = [];
-    for (let i = 1; i <= rawTextSnapshot.lineCount; i++) {
-        if (!pointLineNumbers.has(i)) {
-            missingLines.push(i);
+        let responseText = result.response.text();
+        if (!responseText) {
+            return Err(new Error('[structuredResumeService] Empty response from structured-resume-parsing template'));
         }
-    }
 
-    if (missingLines.length > 0) {
-        console.warn(
-            `[structuredResumeService] WARNING: ${missingLines.length} lines not accounted for in points array: ` +
-            `[${missingLines.slice(0, 10).join(', ')}${missingLines.length > 10 ? '...' : ''}]`
+        // Strip markdown code fences if the model wraps the JSON (common with format: text)
+        responseText = responseText.trim();
+        if (responseText.startsWith('```')) {
+            responseText = responseText.replace(/^```(?:json)?\s*\n?/, '').replace(/\n?```\s*$/, '');
+        }
+
+        const parsed = JSON.parse(responseText) as StructuredResumeResponse;
+
+        // Validate that every line is accounted for in the points array
+        const pointLineNumbers = new Set(parsed.points.map(p => p.lineNumber));
+        const missingLines: number[] = [];
+        for (let i = 1; i <= rawTextSnapshot.lineCount; i++) {
+            if (!pointLineNumbers.has(i)) {
+                missingLines.push(i);
+            }
+        }
+
+        if (missingLines.length > 0) {
+            console.warn(
+                `[structuredResumeService] WARNING: ${missingLines.length} lines not accounted for in points array: ` +
+                `[${missingLines.slice(0, 10).join(', ')}${missingLines.length > 10 ? '...' : ''}]`
+            );
+            parsed.warnings.push(
+                `${missingLines.length} input lines were not classified in the points array.`
+            );
+        }
+
+        console.log(
+            `[structuredResumeService] Parsing complete. ` +
+            `${parsed.workExperience.length} jobs, ${parsed.education.length} education entries, ` +
+            `${parsed.skills.length} skills, ${parsed.certifications.length} certifications, ` +
+            `${parsed.points.length}/${rawTextSnapshot.lineCount} lines classified`
         );
-        parsed.warnings.push(
-            `${missingLines.length} input lines were not classified in the points array.`
-        );
+
+        return Ok(parsed);
+    } catch (e) {
+        return Err(e instanceof Error ? e : new Error(String(e)));
     }
-
-    console.log(
-        `[structuredResumeService] Parsing complete. ` +
-        `${parsed.workExperience.length} jobs, ${parsed.education.length} education entries, ` +
-        `${parsed.skills.length} skills, ${parsed.certifications.length} certifications, ` +
-        `${parsed.points.length}/${rawTextSnapshot.lineCount} lines classified`
-    );
-
-    return parsed;
 }

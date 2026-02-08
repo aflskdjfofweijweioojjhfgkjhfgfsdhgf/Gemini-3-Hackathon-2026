@@ -1,7 +1,66 @@
 import { Check, Clock, GitBranch, Loader2, RotateCcw } from 'lucide-react';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { PERSONA_MAP } from '../ai_personas';
 import { ActivityItem, Persona } from '../types';
+
+/**
+ * Rotating status messages shown during active processing steps.
+ * Gives users confidence the system is working, not stalled.
+ */
+const PROCESSING_MESSAGES = [
+    'Analyzing document structure…',
+    'Distilling the essence…',
+    'Measuring against standards…',
+    'Mapping career trajectory…',
+    'Evaluating key achievements…',
+    'Parsing professional experience…',
+    'Calibrating insights…',
+    'Cross-referencing skill sets…',
+    'Building your profile…',
+    'Almost there — finalizing…',
+];
+
+/** Interval in milliseconds between message rotations. */
+const MESSAGE_ROTATE_MS = 3_000;
+
+/**
+ * Cycles through {@link PROCESSING_MESSAGES} on a timer.
+ * Only ticks while the component is mounted (i.e. a step is active).
+ */
+function useRotatingMessage(): string {
+    const [index, setIndex] = useState(0);
+
+    useEffect(() => {
+        const timer = setInterval(() => {
+            setIndex(prev => (prev + 1) % PROCESSING_MESSAGES.length);
+        }, MESSAGE_ROTATE_MS);
+        return () => clearInterval(timer);
+    }, []);
+
+    return PROCESSING_MESSAGES[index];
+}
+
+/**
+ * Renders rotating status text and a reassurance message below the active step label.
+ * Prevents users from thinking the page is stalled during long AI operations.
+ */
+const ActiveStepFeedback: React.FC = () => {
+    const message = useRotatingMessage();
+
+    return (
+        <div className="mt-1.5 space-y-1">
+            <p
+                key={message}
+                className="text-xs text-indigo-600 dark:text-indigo-400 italic animate-fade-in"
+            >
+                {message}
+            </p>
+            <p className="text-[11px] text-gray-400 dark:text-gray-500">
+                This may take a moment — please don't refresh or leave this page.
+            </p>
+        </div>
+    );
+};
 
 // --- Upload Progress Types (for UploadPage compatibility) ---
 
@@ -112,6 +171,9 @@ const ActivityFeed: React.FC<ActivityFeedProps> = ({
                                                 }`}>
                                                 {step.label}
                                             </p>
+                                            {step.status === 'active' && (
+                                                <ActiveStepFeedback />
+                                            )}
                                             {step.detail && (
                                                 <p className="text-xs text-gray-500 dark:text-gray-400">
                                                     {step.detail}

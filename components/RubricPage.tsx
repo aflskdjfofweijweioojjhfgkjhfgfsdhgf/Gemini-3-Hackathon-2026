@@ -141,15 +141,21 @@ const RubricPage: React.FC = () => {
         try {
             const analysisResult = await analyzeResume(resumeNode.data, persona, knobs);
 
+            if (analysisResult.ok === false) {
+                setError(analysisResult.error.message);
+                return;
+            }
+
             // Save feedback — saveFeedback also updates nodeSummary + resumeIndex
             // The onNodeChange listener will pick up the nodeSummary changes
-            const saved = await saveFeedback(uid, id, persona, knobs, analysisResult);
+            const saved = await saveFeedback(uid, id, persona, knobs, analysisResult.value);
             if (saved) {
                 setSelectedFeedbackId(saved.id);
             }
 
-            setResult(analysisResult);
+            setResult(analysisResult.value);
         } catch (err: any) {
+            // Catch unexpected errors (e.g. from saveFeedback, which isn't migrated yet)
             console.error('Analysis failed:', err);
             setError(err.message || 'Failed to analyze resume');
         } finally {

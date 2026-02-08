@@ -61,6 +61,17 @@ const InsightsProcessingPage: React.FC = () => {
         runAnalysis(state);
     }, [state, resumeNode]); // eslint-disable-line react-hooks/exhaustive-deps
 
+    /** Marks the last activity step as errored with the given detail message. */
+    const markLastStepError = (prev: ActivityStep[], detail: string): ActivityStep[] => {
+        const updated = [...prev];
+        const last = updated[updated.length - 1];
+        if (last) {
+            last.status = 'error';
+            last.detail = detail;
+        }
+        return updated;
+    };
+
     const runAnalysis = async (input: InsightsProcessingState) => {
         const personaName = PERSONA_MAP[input.persona].name;
 
@@ -89,8 +100,17 @@ const InsightsProcessingPage: React.FC = () => {
                 },
             ]);
 
-            // Actual Gemini analysis
-            const result = await analyzeResume(resumeNode!.data, input.persona, input.knobs);
+            // Actual Gemini analysis — returns Result<RubricResult>
+            const analysisResult = await analyzeResume(resumeNode!.data, input.persona, input.knobs);
+
+            if (analysisResult.ok === false) {
+                const msg = analysisResult.error.message;
+                console.error('[InsightsProcessing] Analysis failed:', analysisResult.error);
+                setError(msg);
+                setSteps(prev => markLastStepError(prev, msg));
+                return;
+            }
+            const result = analysisResult.value;
 
             setSteps(prev => [
                 ...prev.slice(0, 1),
@@ -135,17 +155,10 @@ const InsightsProcessingPage: React.FC = () => {
                 },
             });
         } catch (err: any) {
-            console.error('[InsightsProcessing] Analysis failed:', err);
-            setError(err.message || 'Failed to analyze resume');
-            setSteps(prev => {
-                const updated = [...prev];
-                const last = updated[updated.length - 1];
-                if (last) {
-                    last.status = 'error';
-                    last.detail = err.message;
-                }
-                return updated;
-            });
+            // Catch any remaining unexpected errors (e.g. from saveFeedback)
+            console.error('[InsightsProcessing] Unexpected error:', err);
+            setError(err.message || 'An unexpected error occurred');
+            setSteps(prev => markLastStepError(prev, err.message));
         }
     };
 

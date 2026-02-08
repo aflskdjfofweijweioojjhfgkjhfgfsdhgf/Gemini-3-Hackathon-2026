@@ -280,6 +280,17 @@ const ProcessingPage: React.FC = () => {
         processResume(state);
     }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
 
+    /** Marks the last activity step as errored with the given detail message. */
+    const markLastStepError = (prev: ActivityStep[], detail: string): ActivityStep[] => {
+        const updated = [...prev];
+        const last = updated[updated.length - 1];
+        if (last) {
+            last.status = 'error';
+            last.detail = detail;
+        }
+        return updated;
+    };
+
     const processResume = async (input: ProcessingState) => {
         const isFile = input.mimeType !== 'text/plain';
         const inputLabel = isFile
@@ -298,108 +309,115 @@ const ProcessingPage: React.FC = () => {
             { id: '2', label: 'Extracting and sanitizing text', status: 'active' },
         ]);
 
-        try {
-            // Step 2: Extract raw text via server prompt template
-            const rawTextSnapshot = await extractRawText(
-                input.data,
-                input.mimeType,
-                input.fileName
-            );
+        // Step 2: Extract raw text via server prompt template
+        const rawTextResult = await extractRawText(
+            input.data,
+            input.mimeType,
+            input.fileName
+        );
 
-            const detectedName = rawTextSnapshot.contentType === 'resume'
-                ? 'Resume'
-                : rawTextSnapshot.contentType === 'cover_letter'
-                    ? 'Cover Letter'
-                    : rawTextSnapshot.contentType === 'curriculum_vitae'
-                        ? 'CV'
-                        : 'Document';
-
-            setResumeName(detectedName);
-
-            setSteps(prev => [
-                ...prev.slice(0, 1),
-                {
-                    id: '2',
-                    label: 'Text extraction complete',
-                    status: 'complete',
-                    timestamp: new Date().toLocaleTimeString(),
-                    detail: `${rawTextSnapshot.lineCount} lines extracted`,
-                },
-                { id: '3', label: 'Structuring resume data', status: 'active' },
-            ]);
-
-            // Step 3: Parse raw lines into structured JSON Resume Language
-            const structuredResume = await parseStructuredResume(rawTextSnapshot);
-
-            setSteps(prev => [
-                ...prev.slice(0, 2),
-                {
-                    id: '3',
-                    label: 'Resume structured',
-                    status: 'complete',
-                    timestamp: new Date().toLocaleTimeString(),
-                    detail: `${structuredResume.workExperience.length} jobs, ${structuredResume.education.length} education, ${structuredResume.skills.length} skills`,
-                },
-                { id: '4', label: 'Rendering markdown', status: 'active' },
-            ]);
-
-            // Step 4: Build ResumeData and markdown from structured blocks
-            const resumeData = buildResumeData(structuredResume, input.fileName, detectedName);
-            const markdown = buildMarkdown(structuredResume);
-
-            await delay(300);
-
-            setSteps(prev => [
-                ...prev.slice(0, 3),
-                {
-                    id: '4',
-                    label: 'Markdown rendered',
-                    status: 'complete',
-                    timestamp: new Date().toLocaleTimeString(),
-                    detail: `${structuredResume.sections.length} sections`,
-                },
-                { id: '5', label: 'Saving to your library', status: 'active' },
-            ]);
-
-            // Step 5: Save to Firestore
-            const uid = currentUser?.uid || 'anonymous';
-
-            const node = await createRoot(
-                uid,
-                resumeData,
-                markdown,
-                'main',
-                {},
-                rawTextSnapshot
-            );
-
-            if (!node) {
-                throw new Error('Failed to save resume to Firestore');
-            }
-
-            setSteps(prev => [
-                ...prev.slice(0, 4),
-                { id: '5', label: 'Saved to library', status: 'complete', timestamp: new Date().toLocaleTimeString() },
-                { id: '6', label: 'Opening editor', status: 'complete', timestamp: new Date().toLocaleTimeString() },
-            ]);
-
-            // Brief pause so the user sees the final success state
-            await delay(1200);
-
-            navigate(`/resumes/${node.id}`, { replace: true });
-        } catch (err: any) {
-            console.error('Processing failed:', err);
-            setError(err.message || 'Failed to process resume');
-            setSteps(prev => {
-                const updated = [...prev];
-                const last = updated[updated.length - 1];
-                if (last) {
-                    last.status = 'error';
-                    last.detail = err.message;
-                }
-                return updated;
-            });
+        if (rawTextResult.ok === false) {
+            const msg = rawTextResult.error.message;
+            console.error('Raw text extraction failed:', rawTextResult.error);
+            setError(msg);
+            setSteps(prev => markLastStepError(prev, msg));
+            return;
         }
+        const rawTextSnapshot = rawTextResult.value;
+
+        const detectedName = rawTextSnapshot.contentType === 'resume'
+            ? 'Resume'
+            : rawTextSnapshot.contentType === 'cover_letter'
+                ? 'Cover Letter'
+                : rawTextSnapshot.contentType === 'curriculum_vitae'
+                    ? 'CV'
+                    : 'Document';
+
+        setResumeName(detectedName);
+
+        setSteps(prev => [
+            ...prev.slice(0, 1),
+            {
+                id: '2',
+                label: 'Text extraction complete',
+                status: 'complete',
+                timestamp: new Date().toLocaleTimeString(),
+                detail: `${rawTextSnapshot.lineCount} lines extracted`,
+            },
+            { id: '3', label: 'Structuring resume data', status: 'active' },
+        ]);
+
+        // Step 3: Parse raw lines into structured JSON Resume Language
+        const structuredResult = await parseStructuredResume(rawTextSnapshot);
+
+        if (structuredResult.ok === false) {
+            const msg = structuredResult.error.message;
+            console.error('Structured parsing failed:', structuredResult.error);
+            setError(msg);
+            setSteps(prev => markLastStepError(prev, msg));
+            return;
+        }
+        const structuredResume = structuredResult.value;
+
+        setSteps(prev => [
+            ...prev.slice(0, 2),
+            {
+                id: '3',
+                label: 'Resume structured',
+                status: 'complete',
+                timestamp: new Date().toLocaleTimeString(),
+                detail: `${structuredResume.workExperience.length} jobs, ${structuredResume.education.length} education, ${structuredResume.skills.length} skills`,
+            },
+            { id: '4', label: 'Rendering markdown', status: 'active' },
+        ]);
+
+        // Step 4: Build ResumeData and markdown from structured blocks
+        const resumeData = buildResumeData(structuredResume, input.fileName, detectedName);
+        const markdown = buildMarkdown(structuredResume);
+
+        await delay(300);
+
+        setSteps(prev => [
+            ...prev.slice(0, 3),
+            {
+                id: '4',
+                label: 'Markdown rendered',
+                status: 'complete',
+                timestamp: new Date().toLocaleTimeString(),
+                detail: `${structuredResume.sections.length} sections`,
+            },
+            { id: '5', label: 'Saving to your library', status: 'active' },
+        ]);
+
+        // Step 5: Save to Firestore (branchService still uses T | null pattern)
+        const uid = currentUser?.uid || 'anonymous';
+
+        const node = await createRoot(
+            uid,
+            resumeData,
+            markdown,
+            'main',
+            {},
+            rawTextSnapshot
+        );
+
+        if (!node) {
+            const saveError = 'Failed to save resume to Firestore';
+            setError(saveError);
+            setSteps(prev => markLastStepError(prev, saveError));
+            return;
+        }
+
+        setSteps(prev => [
+            ...prev.slice(0, 4),
+            { id: '5', label: 'Saved to library', status: 'complete', timestamp: new Date().toLocaleTimeString() },
+            { id: '6', label: 'Opening editor', status: 'complete', timestamp: new Date().toLocaleTimeString() },
+        ]);
+
+        // Brief pause so the user sees the final success state
+        await delay(1200);
+
+        navigate(`/resumes/${node.id}`, { replace: true });
     };
 
     const delay = (ms: number) => new Promise(r => setTimeout(r, ms));

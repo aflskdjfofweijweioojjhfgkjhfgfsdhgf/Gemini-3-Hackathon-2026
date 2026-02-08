@@ -6,6 +6,7 @@ import {
     SEVERITY_INSTRUCTIONS,
     VERBOSITY_INSTRUCTIONS
 } from '../ai_personas';
+import { Err, Ok, type Result } from '../result';
 import {
     HighlightType,
     InferredProfile,
@@ -105,14 +106,13 @@ function formatResumeForAnalysis(data: ResumeData): string {
  * @param data - The parsed ResumeData to analyze.
  * @param persona - Which AI persona to use (e.g. 'corporate', 'team', 'ats').
  * @param knobs - Severity, focus areas, and verbosity settings.
- * @returns Structured rubric analysis result.
- * @throws Error if the AI call fails.
+ * @returns `Ok(RubricResult)` on success, `Err(Error)` on failure
  */
 export async function analyzeResume(
     data: ResumeData,
     persona: Persona,
     knobs: PromptKnobs
-): Promise<RubricResult> {
+): Promise<Result<RubricResult>> {
     const app = getApp();
     const ai = getAI(app, { backend: new GoogleAIBackend() });
 
@@ -201,7 +201,7 @@ export async function analyzeResume(
             }))
         }));
 
-        return {
+        return Ok({
             persona,
             inferredProfile: parsed.inferredProfile as InferredProfile,
             overallScore: parsed.overallScore,
@@ -210,10 +210,10 @@ export async function analyzeResume(
             improvements: parsed.improvements || [],
             jobs: normalizedJobs,
             analyzedAt: new Date().toISOString()
-        };
+        });
     } catch (error: any) {
         console.error('Rubric analysis error:', error);
-        throw new Error(`Failed to analyze resume: ${error.message}`);
+        return Err(new Error(`Failed to analyze resume: ${error.message}`));
     }
 }
 
