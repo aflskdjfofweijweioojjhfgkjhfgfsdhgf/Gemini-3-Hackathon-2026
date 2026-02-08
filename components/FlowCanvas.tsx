@@ -49,10 +49,16 @@ const RESUME_NODE_W = 380;
 const SECTION_GROUP_W = 280;
 const SECTION_GROUP_H = 70;
 const SECTION_CHILD_PAD = 10;
-/** Height of each expanded child node row. */
+/** Height of each level-1 child node row. */
 const CHILD_ROW_H = 44;
-/** Vertical padding before first child under an expanded resume. */
+/** Height of each level-2 grandchild node row. */
+const GRANDCHILD_ROW_H = 34;
+/** Vertical padding before first child under an expanded resume card. */
 const CHILD_START_OFFSET = 40;
+/** X offset for child nodes relative to the resume card. */
+const CHILD_X_OFFSET = 20;
+/** X offset for grandchild nodes relative to the resume card. */
+const GRANDCHILD_X_OFFSET = 40;
 
 // ── Section block definitions ───────────────────────────────
 
@@ -86,60 +92,68 @@ interface ResumeChildItem {
     id: string;
     sectionKey: string;
     label: string;
+    /** Expandable sub-items (e.g. responsibilities for a job). */
+    subItems: string[];
 }
 
 /**
  * Extracts displayable child items from a ResumeNode's structured data,
- * grouped by section type.
+ * grouped by section type. Each child may have expandable sub-items
+ * (e.g. responsibilities for work experience, coursework for education).
  */
 function extractChildren(node: ResumeNodeType): ResumeChildItem[] {
     const items: ResumeChildItem[] = [];
     const d = node.data;
 
-    // Person (single item)
+    // Person (single item, no sub-items)
     if (d.person?.name) {
         items.push({
             id: `${node.id}-person-0`,
             sectionKey: 'person',
             label: d.person.name + (d.person.summary ? ` — ${d.person.summary.slice(0, 60)}…` : ''),
+            subItems: [],
         });
     }
 
-    // Work Experience
+    // Work Experience — responsibilities are the expandable sub-items
     d.workExperience?.forEach((w, i) => {
         const org = w.worksFor?.name ?? '';
         items.push({
             id: `${node.id}-workExperience-${i}`,
             sectionKey: 'workExperience',
             label: `${w.roleName}${org ? ` @ ${org}` : ''}`,
+            subItems: w.responsibilities ?? [],
         });
     });
 
-    // Education
+    // Education — relevantCoursework and activities as sub-items
     d.education?.forEach((e, i) => {
         const parts = [e.degree, e.field, e.institution].filter(Boolean);
         items.push({
             id: `${node.id}-education-${i}`,
             sectionKey: 'education',
             label: parts.join(', ') || 'Education entry',
+            subItems: [], // EducationSchema doesn't have sub-arrays in the Zod schema
         });
     });
 
-    // Skills
+    // Skills (leaf strings, no sub-items)
     d.skills?.forEach((s, i) => {
         items.push({
             id: `${node.id}-skills-${i}`,
             sectionKey: 'skills',
             label: s,
+            subItems: [],
         });
     });
 
-    // Certifications
+    // Certifications (leaf strings, no sub-items)
     d.certifications?.forEach((c, i) => {
         items.push({
             id: `${node.id}-certifications-${i}`,
             sectionKey: 'certifications',
             label: c,
+            subItems: [],
         });
     });
 
@@ -162,6 +176,14 @@ interface ResumeNodeData extends Record<string, unknown> {
 }
 
 interface ResumeChildData extends Record<string, unknown> {
+    label: string;
+    sectionKey: string;
+    childId: string;
+    subItemCount: number;
+    expanded: boolean;
+}
+
+interface ResumeGrandchildData extends Record<string, unknown> {
     label: string;
     sectionKey: string;
 }
@@ -216,7 +238,7 @@ const ResumeCardNode: React.FC<NodeProps<Node<ResumeNodeData>>> = ({ data }) => 
             className="!w-3 !h-3 !bg-gray-400 !border-2 !border-gray-300 dark:!border-gray-600"
         />
         <ResumeCard resume={data.resume} uid={data.uid} />
-        {/* Expand/collapse toggle */}
+        {/* Expand/collapse toggle — only if there are children to show */}
         {data.childCount > 0 && (
             <button
                 className="absolute -bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-md text-xs font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors z-10 cursor-pointer"
@@ -231,7 +253,7 @@ const ResumeCardNode: React.FC<NodeProps<Node<ResumeNodeData>>> = ({ data }) => 
     </div>
 );
 
-// ── ResumeChildNode ─────────────────────────────────────────
+// ── ResumeChildNode (level 1 — expandable if has sub-items) ─
 
 const SECTION_COLOR: Record<string, string> = {};
 SECTION_BLOCKS.forEach(b => {
@@ -242,25 +264,57 @@ const ICON_MAP: Record<string, React.FC<{ className?: string }>> = {};
 SECTION_BLOCKS.forEach(b => { ICON_MAP[b.key] = b.icon; });
 
 /**
- * Compact child node representing a single resume data item
- * (e.g. one work experience entry, one skill). Has a source handle
- * on the right for future connection to section input blocks.
+ * Level-1 child node representing a grouped resume data item
+ * (e.g. one work experience entry). Has a source handle on the right
+ * and can be expanded to reveal sub-items (responsibilities, etc.).
  */
 const ResumeChildNode: React.FC<NodeProps<Node<ResumeChildData>>> = ({ data }) => {
     const Icon = ICON_MAP[data.sectionKey] ?? FileText;
     const colorCls = SECTION_COLOR[data.sectionKey] ?? 'text-gray-400';
     return (
-        <div className="flex items-center gap-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-1.5 shadow-sm"
+        <div className="flex items-center gap-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-1.5 shadow-sm cursor-pointer"
             style={{ width: RESUME_NODE_W - 40, maxWidth: RESUME_NODE_W - 40 }}
         >
             <Icon className={`h-3.5 w-3.5 shrink-0 ${colorCls}`} />
             <span className="text-xs text-gray-700 dark:text-gray-300 truncate flex-1">
                 {data.label}
             </span>
+            {/* Expand indicator — only shown if sub-items exist */}
+            {data.subItemCount > 0 && (
+                <span className="flex items-center gap-0.5 text-[10px] text-gray-400 dark:text-gray-500 shrink-0">
+                    {data.expanded ? <ChevronDown className="h-2.5 w-2.5" /> : <ChevronRight className="h-2.5 w-2.5" />}
+                    {data.subItemCount}
+                </span>
+            )}
             <Handle
                 type="source"
                 position={Position.Right}
                 className="!w-2.5 !h-2.5 !bg-gray-300 dark:!bg-gray-600 !border-2 !border-gray-200 dark:!border-gray-700"
+            />
+        </div>
+    );
+};
+
+// ── ResumeGrandchildNode (level 2 — leaf bullet items) ──────
+
+/**
+ * Level-2 grandchild node representing a single sub-item
+ * (e.g. one responsibility bullet). Leaf node with a source handle.
+ */
+const ResumeGrandchildNode: React.FC<NodeProps<Node<ResumeGrandchildData>>> = ({ data }) => {
+    const colorCls = SECTION_COLOR[data.sectionKey] ?? 'text-gray-400';
+    return (
+        <div className="flex items-center gap-2 rounded-md border border-gray-100 dark:border-gray-700/60 bg-gray-50 dark:bg-gray-800/80 px-2.5 py-1 shadow-xs"
+            style={{ width: RESUME_NODE_W - 60, maxWidth: RESUME_NODE_W - 60 }}
+        >
+            <span className={`text-[10px] shrink-0 ${colorCls}`}>•</span>
+            <span className="text-[11px] text-gray-600 dark:text-gray-400 truncate flex-1">
+                {data.label}
+            </span>
+            <Handle
+                type="source"
+                position={Position.Right}
+                className="!w-2 !h-2 !bg-gray-200 dark:!bg-gray-700 !border-2 !border-gray-100 dark:!border-gray-700"
             />
         </div>
     );
@@ -346,6 +400,7 @@ const nodeTypes = {
     flowRoot: FlowRootNode,
     resumeCard: ResumeCardNode,
     resumeChild: ResumeChildNode,
+    resumeGrandchild: ResumeGrandchildNode,
     sectionGroup: SectionGroupNode,
     sectionPlaceholder: SectionPlaceholderNode,
     structuredResume: StructuredResumeNode,
@@ -369,16 +424,33 @@ export interface FlowCanvasProps {
 /**
  * 4-column infinite canvas with expandable resume nodes.
  *
- * Flow → Resume Cards (click to expand children) → Section Block Groups → Structured Resume
+ * Flow → Resume Cards → Children (expandable to grandchildren) → Section Blocks → Structured Resume
+ *
+ * Two-level expansion:
+ * - Level 0: Resume card → click to expand level-1 children (e.g. jobs, skills)
+ * - Level 1: Child node → click to expand level-2 grandchildren (e.g. responsibilities)
+ *   Only children with sub-items show the expand chevron.
  */
 const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, activeFilters }) => {
+    /** Set of expanded resume card IDs (level 0 → level 1). */
     const [expandedResumes, setExpandedResumes] = useState<Set<string>>(new Set());
+    /** Set of expanded child node IDs (level 1 → level 2). */
+    const [expandedChildren, setExpandedChildren] = useState<Set<string>>(new Set());
 
-    const toggleExpand = useCallback((resumeId: string) => {
+    const toggleResumeExpand = useCallback((resumeId: string) => {
         setExpandedResumes(prev => {
             const next = new Set(prev);
             if (next.has(resumeId)) next.delete(resumeId);
             else next.add(resumeId);
+            return next;
+        });
+    }, []);
+
+    const toggleChildExpand = useCallback((childId: string) => {
+        setExpandedChildren(prev => {
+            const next = new Set(prev);
+            if (next.has(childId)) next.delete(childId);
+            else next.add(childId);
             return next;
         });
     }, []);
@@ -399,14 +471,22 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
         const activeFilterArr = Array.from(activeFilters);
         const filteredBlocks = SECTION_BLOCKS.filter(b => activeFilters.has(b.key));
 
-        // ── Column heights for centering ─────────────────────
-        // Calculate resume column height including expanded children
+        // ── Calculate resume column total height ─────────────
         let resumeColH = 0;
         resumes.forEach((r) => {
             const expanded = expandedResumes.has(r.id);
             const children = childrenByResume.get(r.id) ?? [];
             const filteredChildren = children.filter(c => activeFilters.has(c.sectionKey));
-            const expandedH = expanded ? CHILD_START_OFFSET + filteredChildren.length * CHILD_ROW_H : 0;
+            let expandedH = 0;
+            if (expanded) {
+                filteredChildren.forEach(child => {
+                    expandedH += CHILD_ROW_H;
+                    if (expandedChildren.has(child.id) && child.subItems.length > 0) {
+                        expandedH += child.subItems.length * GRANDCHILD_ROW_H;
+                    }
+                });
+                expandedH += CHILD_START_OFFSET;
+            }
             resumeColH += RESUME_ROW_GAP + expandedH;
         });
         const sectionColH = filteredBlocks.length * SECTION_ROW_GAP;
@@ -423,7 +503,7 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
             selectable: false,
         });
 
-        // ── Column 1: Resume cards + children ───────────────
+        // ── Column 1: Resume cards + children + grandchildren
         let resumeY = Math.max(0, (maxColH - resumeColH) / 2);
         resumes.forEach((r) => {
             const isExpanded = expandedResumes.has(r.id);
@@ -438,7 +518,7 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
                     resume: r,
                     uid,
                     expanded: isExpanded,
-                    childCount: children.length,
+                    childCount: filteredChildren.length,
                     resumeId: r.id,
                 },
                 draggable: false,
@@ -454,24 +534,63 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
                 style: { stroke: '#818cf8', strokeWidth: 2 },
             });
 
-            // Expanded children
+            // Expanded level-1 children
             if (isExpanded) {
-                filteredChildren.forEach((child, ci) => {
+                let childY = resumeY + RESUME_ROW_GAP - 60;
+                filteredChildren.forEach((child) => {
+                    const isChildExpanded = expandedChildren.has(child.id) && child.subItems.length > 0;
+
                     allNodes.push({
                         id: child.id,
                         type: 'resumeChild',
                         position: {
-                            x: COL_X.resumes + 20,
-                            y: resumeY + RESUME_ROW_GAP - 60 + (ci * CHILD_ROW_H),
+                            x: COL_X.resumes + CHILD_X_OFFSET,
+                            y: childY,
                         },
-                        data: { label: child.label, sectionKey: child.sectionKey },
+                        data: {
+                            label: child.label,
+                            sectionKey: child.sectionKey,
+                            childId: child.id,
+                            subItemCount: child.subItems.length,
+                            expanded: isChildExpanded,
+                        },
                         draggable: false,
                         selectable: false,
                     });
+
+                    childY += CHILD_ROW_H;
+
+                    // Expanded level-2 grandchildren (sub-items)
+                    if (isChildExpanded) {
+                        child.subItems.forEach((sub, si) => {
+                            allNodes.push({
+                                id: `${child.id}-sub-${si}`,
+                                type: 'resumeGrandchild',
+                                position: {
+                                    x: COL_X.resumes + GRANDCHILD_X_OFFSET,
+                                    y: childY,
+                                },
+                                data: { label: sub, sectionKey: child.sectionKey },
+                                draggable: false,
+                                selectable: false,
+                            });
+                            childY += GRANDCHILD_ROW_H;
+                        });
+                    }
                 });
             }
 
-            const expandedH = isExpanded ? CHILD_START_OFFSET + filteredChildren.length * CHILD_ROW_H : 0;
+            // Advance Y for next resume card
+            let expandedH = 0;
+            if (isExpanded) {
+                filteredChildren.forEach(child => {
+                    expandedH += CHILD_ROW_H;
+                    if (expandedChildren.has(child.id) && child.subItems.length > 0) {
+                        expandedH += child.subItems.length * GRANDCHILD_ROW_H;
+                    }
+                });
+                expandedH += CHILD_START_OFFSET;
+            }
             resumeY += RESUME_ROW_GAP + expandedH;
         });
 
@@ -521,7 +640,16 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
         });
 
         return { nodes: allNodes, edges: allEdges };
-    }, [flow, resumes, uid, expandedResumes, childrenByResume, activeFilters, toggleExpand]);
+    }, [flow, resumes, uid, expandedResumes, expandedChildren, childrenByResume, activeFilters]);
+
+    /** Handle clicks on both resume cards (level 0) and child nodes (level 1). */
+    const handleNodeClick = useCallback((_event: React.MouseEvent, node: Node) => {
+        if (node.type === 'resumeCard' && node.data?.resumeId) {
+            toggleResumeExpand(node.data.resumeId as string);
+        } else if (node.type === 'resumeChild' && node.data?.childId && (node.data?.subItemCount as number) > 0) {
+            toggleChildExpand(node.data.childId as string);
+        }
+    }, [toggleResumeExpand, toggleChildExpand]);
 
     return (
         <ReactFlowProvider>
@@ -533,11 +661,7 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
                     nodesDraggable={false}
                     nodesConnectable={false}
                     elementsSelectable={false}
-                    onNodeClick={(_event, node) => {
-                        if (node.type === 'resumeCard' && node.data?.resumeId) {
-                            toggleExpand(node.data.resumeId as string);
-                        }
-                    }}
+                    onNodeClick={handleNodeClick}
                     panOnScroll
                     fitView
                     fitViewOptions={{ padding: 0.2 }}
