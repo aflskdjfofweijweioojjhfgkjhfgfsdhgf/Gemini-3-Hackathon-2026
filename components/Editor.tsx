@@ -1,6 +1,7 @@
 import {
   AlertTriangle,
   ArrowLeft,
+  Building2,
   Download,
   Eye,
   FileText,
@@ -11,10 +12,11 @@ import {
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { onNodeChange, updateNodeDoc } from '../services/firestoreService';
+import { onNodeChange, updateNodeDoc, updateResumeCardFields } from '../services/firestoreService';
 import { createVersion } from '../services/versionService';
 import { ResumeData, ResumeNode } from '../types';
 import { generateMarkdown } from '../utils/markdownBlocks';
+import InlineField from './InlineField';
 
 
 /**
@@ -187,6 +189,33 @@ const Editor: React.FC = () => {
                 Save
               </button>
             </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ── Card Metadata (inline-editable) ───────────────────── */}
+      <div className="bg-gray-50/80 dark:bg-gray-800/50 border-b border-gray-200/60 dark:border-gray-700/60">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col gap-1.5">
+          <InlineField
+            value={resume.resumeTitle || ''}
+            placeholder="Add a title…"
+            onSave={v => updateResumeCardFields(uid!, resume.id, { resumeTitle: v })}
+            className="text-sm font-semibold"
+          />
+          <InlineField
+            value={resume.description || ''}
+            placeholder="Add a description…"
+            onSave={v => updateResumeCardFields(uid!, resume.id, { description: v })}
+            className="text-sm text-gray-600 dark:text-gray-300"
+          />
+          <div className="flex items-center gap-1.5">
+            <Building2 className="h-3.5 w-3.5 text-gray-400 shrink-0" />
+            <InlineField
+              value={resume.createdFor?.organization || ''}
+              placeholder="Add target company…"
+              onSave={v => updateResumeCardFields(uid!, resume.id, { createdFor: { organization: v } })}
+              className="text-xs text-gray-500 dark:text-gray-400"
+            />
           </div>
         </div>
       </div>
