@@ -17,6 +17,7 @@ import { useAuth } from '../context/AuthContext';
 import { useSubscription } from '../context/SubscriptionContext';
 import { useTheme } from '../context/ThemeContext';
 import { db } from '../services/firebase';
+import { deleteNode, getNodesByUid } from '../services/firestoreService';
 import ConfirmDialog from './ConfirmDialog';
 
 /**
@@ -53,15 +54,40 @@ const SettingsPage: React.FC = () => {
         }
     };
 
+    /**
+     * Deletes all resume data for the current user.
+     *
+     * Targets the correct Firestore structure:
+     * - `resumeNodes/{nodeId}` + subcollections (versions, feedback, insights)
+     * - `resumeIndex/{nodeId}`
+     * - Legacy `resumes/{docId}` (from pre-migration data, if any)
+     */
     const handleDeleteAllData = async () => {
         if (!currentUser) return;
         setIsDeleting(true);
         try {
-            const resumesRef = collection(db, 'users', currentUser.uid, 'resumes');
-            const snapshot = await getDocs(resumesRef);
-            const batch = writeBatch(db);
-            snapshot.docs.forEach(docSnap => batch.delete(docSnap.ref));
-            await batch.commit();
+            const uid = currentUser.uid;
+
+            // Delete all resume nodes (handles subcollections + index entries)
+            const nodes = await getNodesByUid(uid);
+            await Promise.all(nodes.map(n => deleteNode(uid, n.id)));
+
+            // Clean up any orphaned index entries
+            const indexSnap = await getDocs(collection(db, 'users', uid, 'resumeIndex'));
+            if (!indexSnap.empty) {
+                const batch = writeBatch(db);
+                indexSnap.docs.forEach(d => batch.delete(d.ref));
+                await batch.commit();
+            }
+
+            // Clean up legacy 'resumes' collection (pre-migration)
+            const legacySnap = await getDocs(collection(db, 'users', uid, 'resumes'));
+            if (!legacySnap.empty) {
+                const batch = writeBatch(db);
+                legacySnap.docs.forEach(d => batch.delete(d.ref));
+                await batch.commit();
+            }
+
             setShowDeleteDataDialog(false);
             setSaveMessage('success');
             setTimeout(() => setSaveMessage(''), 3000);
@@ -73,16 +99,43 @@ const SettingsPage: React.FC = () => {
         }
     };
 
+    /**
+     * Permanently deletes the current user's account and all associated data.
+     *
+     * Deletion order:
+     * 1. All resume nodes + subcollections + index entries
+     * 2. Legal consent records
+     * 3. Legacy resume data (pre-migration)
+     * 4. User profile document
+     * 5. Firebase Auth user
+     */
     const handleDeleteAccount = async () => {
         if (!currentUser) return;
         setIsDeleting(true);
         try {
-            const resumesRef = collection(db, 'users', currentUser.uid, 'resumes');
-            const snapshot = await getDocs(resumesRef);
+            const uid = currentUser.uid;
+
+            // 1. Delete all resume nodes (handles subcollections + index entries)
+            const nodes = await getNodesByUid(uid);
+            await Promise.all(nodes.map(n => deleteNode(uid, n.id)));
+
+            // 2. Delete legal consents, orphaned index entries, and legacy data
             const batch = writeBatch(db);
-            snapshot.docs.forEach(docSnap => batch.delete(docSnap.ref));
-            batch.delete(doc(db, 'users', currentUser.uid));
+
+            const consentsSnap = await getDocs(collection(db, 'users', uid, 'legalConsents'));
+            consentsSnap.docs.forEach(d => batch.delete(d.ref));
+
+            const indexSnap = await getDocs(collection(db, 'users', uid, 'resumeIndex'));
+            indexSnap.docs.forEach(d => batch.delete(d.ref));
+
+            const legacySnap = await getDocs(collection(db, 'users', uid, 'resumes'));
+            legacySnap.docs.forEach(d => batch.delete(d.ref));
+
+            // 3. Delete user profile document
+            batch.delete(doc(db, 'users', uid));
             await batch.commit();
+
+            // 4. Delete Firebase Auth user (must be last)
             await deleteUser(currentUser);
             navigate('/');
         } catch (error: any) {

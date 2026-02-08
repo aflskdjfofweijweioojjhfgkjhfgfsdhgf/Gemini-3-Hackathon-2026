@@ -2,6 +2,7 @@ import { FirebaseApp, getApp, getApps, initializeApp } from 'firebase/app';
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 import { Auth, getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { Firestore, getFirestore } from 'firebase/firestore';
+import { Functions, getFunctions } from 'firebase/functions';
 import { getRemoteConfig, RemoteConfig } from 'firebase/remote-config';
 import { FirebaseStorage, getStorage } from 'firebase/storage';
 
@@ -52,6 +53,7 @@ const firebaseConfig = {
 let app: FirebaseApp;
 let auth: Auth;
 let db: Firestore;
+let functions: Functions;
 let storage: FirebaseStorage;
 let remoteConfig: RemoteConfig;
 const googleProvider = new GoogleAuthProvider();
@@ -99,6 +101,7 @@ try {
 
 auth = getAuth(app);
 db = getFirestore(app);
+functions = getFunctions(app);
 storage = getStorage(app);
 
 
@@ -116,4 +119,4 @@ try {
   console.warn("Remote Config init failed:", rcError);
 }
 
-export { auth, db, googleProvider, remoteConfig, storage };
+export { auth, db, functions, googleProvider, remoteConfig, storage };

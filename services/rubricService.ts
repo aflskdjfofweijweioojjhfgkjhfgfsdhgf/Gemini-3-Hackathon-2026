@@ -18,6 +18,10 @@ import {
 
 /**
  * Builds the complete prompt with knob substitutions.
+ *
+ * Replaces `{{SEVERITY_INSTRUCTION}}`, `{{FOCUS_INSTRUCTION}}`, and
+ * `{{VERBOSITY_INSTRUCTION}}` placeholders in the persona template
+ * with the corresponding knob-selected instructions.
  */
 function buildPrompt(persona: Persona, knobs: PromptKnobs): string {
     let prompt = PROMPT_TEMPLATES[persona];
@@ -36,6 +40,9 @@ function buildPrompt(persona: Persona, knobs: PromptKnobs): string {
 
 /**
  * Formats resume data into a readable text format for Gemini.
+ *
+ * Converts the structured ResumeData into a human-readable markdown
+ * string that the AI model can analyze effectively.
  */
 function formatResumeForAnalysis(data: ResumeData): string {
     let text = `# ${data.person.name}\n\n`;
@@ -88,7 +95,18 @@ function formatResumeForAnalysis(data: ResumeData): string {
 }
 
 /**
- * Analyzes a resume with the specified persona and settings.
+ * Analyzes a resume with the specified persona and settings using
+ * Firebase AI Logic.
+ *
+ * Firebase AI Logic proxies the Gemini API call through Firebase's servers,
+ * keeping the API key server-side. App Check protects against unauthorized
+ * client requests.
+ *
+ * @param data - The parsed ResumeData to analyze.
+ * @param persona - Which AI persona to use (e.g. 'corporate', 'team', 'ats').
+ * @param knobs - Severity, focus areas, and verbosity settings.
+ * @returns Structured rubric analysis result.
+ * @throws Error if the AI call fails.
  */
 export async function analyzeResume(
     data: ResumeData,
@@ -201,6 +219,9 @@ export async function analyzeResume(
 
 /**
  * Normalizes highlight type strings to valid enum values.
+ *
+ * Gemini may return slight variations (e.g. 'strong' vs 'strength'),
+ * so this normalizes to a consistent set.
  */
 function normalizeHighlightType(value: string): HighlightType {
     const normalized = value.toLowerCase();
@@ -211,6 +232,10 @@ function normalizeHighlightType(value: string): HighlightType {
 
 /**
  * Default knobs for initial analysis.
+ *
+ * - `severity: 'balanced'` — honest but fair
+ * - `focusAreas: ['impact', 'clarity']` — quantified achievements + readability
+ * - `verbosity: 'concise'` — one sentence per bullet
  */
 export const DEFAULT_KNOBS: PromptKnobs = {
     severity: 'balanced',

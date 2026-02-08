@@ -4,8 +4,16 @@ import { v4 as uuidv4 } from 'uuid';
 import { ResumeData, ResumeSchema } from '../types';
 
 /**
- * Parses resume data (text or file) using Gemini.
- * Maps the output to the app's ResumeData schema.
+ * Parses resume data (text or file) using Gemini via Firebase AI Logic.
+ *
+ * Firebase AI Logic proxies the Gemini API call through Firebase's servers,
+ * keeping the API key server-side. App Check protects against unauthorized
+ * client requests.
+ *
+ * @param input - Plain text, markdown, or base64-encoded PDF content.
+ * @param mimeType - MIME type of the input (e.g. 'text/plain', 'application/pdf').
+ * @returns Parsed and validated ResumeData.
+ * @throws Error if the AI call fails or returns invalid data.
  */
 export async function parseResume(input: string, mimeType: string = 'text/plain'): Promise<ResumeData> {
   const app = getApp();
