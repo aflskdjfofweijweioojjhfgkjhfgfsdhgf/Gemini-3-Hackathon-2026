@@ -297,6 +297,17 @@ export interface ResumeIndexEntry {
   latestScores?: Partial<Record<Persona, number>>;
   /** Total number of feedback analyses performed */
   analysisCount: number;
+
+  // --- Card-display fields (synced from ResumeNode) ---
+
+  /** User-facing title for this resume */
+  resumeTitle?: string;
+  /** Description of why this branch/variant exists */
+  description?: string;
+  /** Target organization name (from createdFor.organization) */
+  createdForOrg?: string;
+  /** Job posting URL (from createdFor.url) */
+  createdForUrl?: string;
 }
 
 /**
@@ -382,21 +393,33 @@ export interface BlendOrigin {
   prompt?: string;
 }
 
+// --- Job Posting Context ---
+
 /**
- * A single node in the resume branching tree.
+ * Context about the job posting this resume was created or tailored for.
+ * All fields are optional — users fill them in progressively.
+ */
+export interface CreatedFor {
+  /** Target company or organization name */
+  organization?: string;
+  /** External job posting ID (e.g. ATS requisition number) */
+  jobPostingId?: string;
+  /** ISO date string when the job posting closes */
+  dateJobPostingCloses?: string;
+  /** Salary listed on the job posting (free-text, e.g. "$120k–$150k") */
+  jobPostedSalary?: string;
+  /** Direct URL to the job posting */
+  url?: string;
+  /** Arbitrary JSON blob with additional job posting data */
+  jobPostingData?: Record<string, unknown>;
+}
+
+/**
+ * Core resume node in the branching system.
  *
- * Replaces FirestoreResumeDoc as the primary resume entity.
- * Each node can be a root (trunk), branch, or blend result.
- *
- * Tree structure:
- * - `parentId=null` → root/trunk resume (first upload)
- * - `parentId=<id>` → branch or blend child
- * - `rootId` → always points to the original ancestor for fast tree queries
- *
- * Blend behavior:
- * - Blend nodes are children of the first selected resume (`parentId = sourceIds[0]`)
- * - `blendOrigin.sourceIds` records all N source resumes
- * - `rootId` inherits from the first selected resume's tree
+ * Each node is a single resume variant in a directed acyclic graph.
+ * Nodes share a `rootId` that links them to a common ancestor.
+ * Version control and feedback are tracked independently per branch.
  */
 export interface ResumeNode {
   /** Unique identifier (UUID) */
@@ -415,6 +438,8 @@ export interface ResumeNode {
   branchName: string;
   /** Description of why this branch/variant exists */
   description: string;
+  /** User-facing title for this resume (displayed on cards and headers) */
+  resumeTitle?: string;
 
   // --- Content ---
   /** Current structured resume data */
@@ -425,6 +450,10 @@ export interface ResumeNode {
   // --- Metadata ---
   /** Flexible key-value metadata for sorting, filtering, and graph display */
   metadata: ResumeMetadata;
+
+  // --- Job Context ---
+  /** The job posting this resume was created or tailored for */
+  createdFor?: CreatedFor;
 
   // --- Blend/Merge ---
   /** Present if this node was created by blending multiple resumes via Gemini */

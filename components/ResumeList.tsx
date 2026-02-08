@@ -2,9 +2,11 @@ import {
   Archive,
   BarChart3,
   Briefcase,
+  Building2,
   Check,
   Clock,
   Edit3,
+  ExternalLink,
   GitMerge,
   Loader2,
   Plus,
@@ -13,7 +15,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { v4 as uuidv4 } from 'uuid';
 import { PERSONA_CONFIGS, PERSONA_MAP } from '../ai_personas';
@@ -24,6 +26,7 @@ import {
   deleteNode,
   onFlowIndexChange,
   onIndexChange,
+  updateResumeCardFields,
 } from '../services/firestoreService';
 import { FlowDoc, FlowIndexEntry, Persona, ResumeIndexEntry } from '../types';
 import ConfirmDialog from './ConfirmDialog';
@@ -161,14 +164,6 @@ const ResumeList: React.FC = () => {
     setDeleteTargetId(null);
   };
 
-  const formatDate = (timestamp: number) => {
-    return new Date(timestamp).toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric'
-    });
-  };
-
   const formatRelativeTime = (timestamp: number) => {
     const now = Date.now();
     const diff = now - timestamp;
@@ -176,7 +171,11 @@ const ResumeList: React.FC = () => {
     if (days === 0) return 'Today';
     if (days === 1) return 'Yesterday';
     if (days < 7) return `${days} days ago`;
-    return formatDate(timestamp);
+    return new Date(timestamp).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric'
+    });
   };
 
   // ── Merge resumes and flows, then sort by most recent ─────────
@@ -298,6 +297,7 @@ const ResumeList: React.FC = () => {
                 return <ResumeCard
                   key={`r-${item.data.id}`}
                   resume={item.data}
+                  uid={uid!}
                   isSelected={selectedIds.has(item.data.id)}
                   onToggle={toggleSelection}
                   onDelete={handleDeleteClick}
@@ -328,119 +328,268 @@ const ResumeList: React.FC = () => {
 };
 
 // ──────────────────────────────────────────────────────────────────
-// Resume Card (extracted for readability)
+// Inline Editable Field
+// ──────────────────────────────────────────────────────────────────
+
+/** Debounce delay for auto-saving inline card fields (ms). */
+const SAVE_DELAY = 800;
+
+interface InlineFieldProps {
+  value: string;
+  placeholder: string;
+  onSave: (value: string) => void;
+  className?: string;
+  /** If true, use a textarea instead of input */
+  multiline?: boolean;
+}
+
+/**
+ * A click-to-edit inline field with auto-save on blur and debounce.
+ * Shows placeholder text when empty that invites user to fill in.
+ */
+const InlineField: React.FC<InlineFieldProps> = ({
+  value, placeholder, onSave, className = '', multiline = false,
+}) => {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value);
+  const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => { setDraft(value); }, [value]);
+  useEffect(() => () => { if (timerRef.current) clearTimeout(timerRef.current); }, []);
+
+  const startEdit = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setEditing(true);
+    setTimeout(() => inputRef.current?.focus(), 0);
+  };
+
+  const commit = useCallback(() => {
+    setEditing(false);
+    const trimmed = draft.trim();
+    if (trimmed !== value) {
+      onSave(trimmed);
+    }
+  }, [draft, value, onSave]);
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !multiline) {
+      e.preventDefault();
+      commit();
+    }
+    if (e.key === 'Escape') {
+      setDraft(value);
+      setEditing(false);
+    }
+  };
+
+  if (!editing) {
+    const isEmpty = !value;
+    return (
+      <button
+        onClick={startEdit}
+        className={`text-left truncate transition-colors ${isEmpty
+          ? 'text-gray-400 dark:text-gray-500 italic hover:text-gray-600 dark:hover:text-gray-400'
+          : className || 'text-gray-900 dark:text-white'
+          }`}
+      >
+        {isEmpty ? placeholder : value}
+      </button>
+    );
+  }
+
+  const sharedProps = {
+    ref: inputRef as any,
+    value: draft,
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setDraft(e.target.value),
+    onBlur: commit,
+    onKeyDown: handleKeyDown,
+    onClick: (e: React.MouseEvent) => e.stopPropagation(),
+    className: `w-full bg-transparent border-b border-indigo-400 focus:outline-none text-gray-900 dark:text-white ${className}`,
+    placeholder,
+  };
+
+  return multiline
+    ? <textarea {...sharedProps} rows={2} />
+    : <input type="text" {...sharedProps} />;
+};
+
+// ──────────────────────────────────────────────────────────────────
+// Resume Card (with inline editing)
 // ──────────────────────────────────────────────────────────────────
 
 interface ResumeCardProps {
   resume: ResumeIndexEntry;
+  uid: string;
   isSelected: boolean;
   onToggle: (id: string) => void;
   onDelete: (id: string) => void;
   formatRelativeTime: (ts: number) => string;
 }
 
-/** Individual resume card with selection, score badges, and actions. */
+/**
+ * Resume card with inline-editable title, description, and target company.
+ * Auto-saves changes to both the resume node and its index entry atomically.
+ */
 const ResumeCard: React.FC<ResumeCardProps> = ({
-  resume, isSelected, onToggle, onDelete, formatRelativeTime,
-}) => (
-  <div
-    onClick={() => onToggle(resume.id)}
-    className={`group relative flex flex-col bg-white dark:bg-gray-800 rounded-2xl border-2 shadow-sm hover:shadow-md transition-all overflow-hidden cursor-pointer ${isSelected
-      ? 'border-indigo-500 dark:border-indigo-400 ring-2 ring-indigo-500/20'
-      : 'border-gray-100 dark:border-gray-700'
-      }`}
-  >
-    {/* Selection checkbox overlay */}
-    <div className={`absolute top-3 right-3 z-10 flex h-6 w-6 items-center justify-center rounded-full transition-all ${isSelected
-      ? 'bg-indigo-600 text-white scale-100'
-      : 'bg-gray-200 dark:bg-gray-700 text-transparent scale-90 opacity-0 group-hover:opacity-100 group-hover:scale-100'
-      }`}>
-      <Check className="h-3.5 w-3.5" />
-    </div>
+  resume, uid, isSelected, onToggle, onDelete, formatRelativeTime,
+}) => {
+  const handleSave = useCallback((field: string, value: string) => {
+    if (field === 'resumeTitle') {
+      updateResumeCardFields(uid, resume.id, { resumeTitle: value });
+    } else if (field === 'description') {
+      updateResumeCardFields(uid, resume.id, { description: value });
+    } else if (field === 'createdForOrg') {
+      updateResumeCardFields(uid, resume.id, {
+        createdFor: { organization: value },
+      });
+    }
+  }, [uid, resume.id]);
 
-    {/* Card body */}
-    <div className="flex-1 p-5">
-      <div className="flex items-start gap-4">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-lg font-semibold">
-          {resume.name.charAt(0).toUpperCase()}
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <h3 className="text-base font-semibold text-gray-900 dark:text-white truncate">
-              {resume.name || 'Untitled Resume'}
-            </h3>
-            {isNew(resume.createdAt) && (
-              <span className="inline-flex items-center gap-0.5 shrink-0 rounded-full bg-amber-100 dark:bg-amber-900/50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
-                <Zap className="h-2.5 w-2.5" />
-                New
-              </span>
-            )}
-          </div>
-          {resume.roleName && (
-            <p className="text-sm text-gray-500 dark:text-gray-400 truncate flex items-center gap-1.5 mt-0.5">
-              <Briefcase className="h-3.5 w-3.5" />
-              {resume.roleName}
-            </p>
-          )}
-          <p className="text-xs text-gray-400 dark:text-gray-500 flex items-center gap-1.5 mt-1">
-            <Clock className="h-3 w-3" />
-            {formatRelativeTime(resume.updatedAt)}
-          </p>
-        </div>
+  return (
+    <div
+      onClick={() => onToggle(resume.id)}
+      className={`group relative flex flex-col bg-white dark:bg-gray-800 rounded-2xl border-2 shadow-sm hover:shadow-md transition-all overflow-hidden cursor-pointer ${isSelected
+        ? 'border-indigo-500 dark:border-indigo-400 ring-2 ring-indigo-500/20'
+        : 'border-gray-100 dark:border-gray-700'
+        }`}
+    >
+      {/* Selection checkbox overlay */}
+      <div className={`absolute top-3 right-3 z-10 flex h-6 w-6 items-center justify-center rounded-full transition-all ${isSelected
+        ? 'bg-indigo-600 text-white scale-100'
+        : 'bg-gray-200 dark:bg-gray-700 text-transparent scale-90 opacity-0 group-hover:opacity-100 group-hover:scale-100'
+        }`}>
+        <Check className="h-3.5 w-3.5" />
       </div>
 
-      {/* Inline score badges from index data */}
-      {resume.latestScores && Object.keys(resume.latestScores).length > 0 && (
-        <div className="flex items-center gap-1.5 mt-3">
-          {PERSONA_ORDER.filter(p => resume.latestScores?.[p] != null).map(persona => {
-            const score = resume.latestScores![persona]!;
-            const style = PERSONA_STYLE[persona];
-            const personaMeta = PERSONA_MAP[persona];
-            const Icon = personaMeta?.icon;
-            return (
-              <div
-                key={persona}
-                className={`flex items-center gap-1 px-1.5 py-0.5 rounded-md text-xs font-semibold ${style.bg} ${style.text}`}
-                title={`${personaMeta?.name ?? persona}: ${score}/100`}
-              >
-                {Icon && <Icon className="w-3.5 h-3.5" />}
-                <span>{score}</span>
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
+      {/* Card body */}
+      <div className="flex-1 p-5">
+        <div className="flex items-start gap-4">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-lg font-semibold">
+            {resume.name.charAt(0).toUpperCase()}
+          </div>
+          <div className="flex-1 min-w-0">
+            {/* Editable title */}
+            <div className="flex items-center gap-2">
+              <InlineField
+                value={resume.resumeTitle || ''}
+                placeholder="Add a title…"
+                onSave={(v) => handleSave('resumeTitle', v)}
+                className="text-base font-semibold"
+              />
+              {isNew(resume.createdAt) && (
+                <span className="inline-flex items-center gap-0.5 shrink-0 rounded-full bg-amber-100 dark:bg-amber-900/50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                  <Zap className="h-2.5 w-2.5" />
+                  New
+                </span>
+              )}
+            </div>
 
-    {/* Card Actions */}
-    <div className="flex border-t border-gray-100 dark:border-gray-700">
-      <Link
-        to={`/resumes/${resume.id}`}
-        onClick={e => e.stopPropagation()}
-        className="flex-1 flex items-center justify-center gap-2 px-4 py-3 text-sm font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
-      >
-        <Edit3 className="h-4 w-4" />
-        Edit
-      </Link>
-      <div className="w-px self-stretch bg-gray-100 dark:bg-gray-700" />
-      <Link
-        to={`/resumes/${resume.id}/insights`}
-        onClick={e => e.stopPropagation()}
-        className="flex-1 flex items-center justify-center gap-2 px-4 py-3 text-sm font-medium text-gray-900 dark:text-white hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
-      >
-        <BarChart3 className="h-4 w-4" />
-        Insights
-      </Link>
-      <div className="w-px self-stretch bg-gray-100 dark:bg-gray-700" />
-      <button
-        onClick={(e) => { e.stopPropagation(); onDelete(resume.id); }}
-        className="flex items-center justify-center gap-2 px-4 py-3 text-sm font-medium text-gray-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
-      >
-        <Trash2 className="h-4 w-4" />
-      </button>
+            {/* Person name + role (read-only, from parsed data) */}
+            <p className="text-sm text-gray-700 dark:text-gray-300 truncate mt-0.5">
+              {resume.name || 'Untitled Resume'}
+            </p>
+            {resume.roleName && (
+              <p className="text-xs text-gray-500 dark:text-gray-400 truncate flex items-center gap-1 mt-0.5">
+                <Briefcase className="h-3 w-3 shrink-0" />
+                {resume.roleName}
+              </p>
+            )}
+
+            {/* Editable description */}
+            <div className="mt-1.5">
+              <InlineField
+                value={resume.description || ''}
+                placeholder="Add a description…"
+                onSave={(v) => handleSave('description', v)}
+                className="text-xs text-gray-500 dark:text-gray-400"
+              />
+            </div>
+
+            {/* Editable target company + URL */}
+            <div className="flex items-center gap-1.5 mt-1.5">
+              <Building2 className="h-3 w-3 text-gray-400 shrink-0" />
+              <InlineField
+                value={resume.createdForOrg || ''}
+                placeholder="Add target company…"
+                onSave={(v) => handleSave('createdForOrg', v)}
+                className="text-xs text-gray-500 dark:text-gray-400"
+              />
+              {resume.createdForUrl && (
+                <a
+                  href={resume.createdForUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={e => e.stopPropagation()}
+                  className="text-indigo-500 hover:text-indigo-700 dark:hover:text-indigo-300 shrink-0"
+                  title="Open job posting"
+                >
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              )}
+            </div>
+
+            {/* Timestamp */}
+            <p className="text-xs text-gray-400 dark:text-gray-500 flex items-center gap-1 mt-1.5">
+              <Clock className="h-3 w-3" />
+              {formatRelativeTime(resume.updatedAt)}
+            </p>
+          </div>
+        </div>
+
+        {/* Inline score badges from index data */}
+        {resume.latestScores && Object.keys(resume.latestScores).length > 0 && (
+          <div className="flex items-center gap-1.5 mt-3">
+            {PERSONA_ORDER.filter(p => resume.latestScores?.[p] != null).map(persona => {
+              const score = resume.latestScores![persona]!;
+              const style = PERSONA_STYLE[persona];
+              const personaMeta = PERSONA_MAP[persona];
+              const Icon = personaMeta?.icon;
+              return (
+                <div
+                  key={persona}
+                  className={`flex items-center gap-1 px-1.5 py-0.5 rounded-md text-xs font-semibold ${style.bg} ${style.text}`}
+                  title={`${personaMeta?.name ?? persona}: ${score}/100`}
+                >
+                  {Icon && <Icon className="w-3.5 h-3.5" />}
+                  <span>{score}</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Card Actions */}
+      <div className="flex border-t border-gray-100 dark:border-gray-700">
+        <Link
+          to={`/resumes/${resume.id}`}
+          onClick={e => e.stopPropagation()}
+          className="flex-1 flex items-center justify-center gap-2 px-4 py-3 text-sm font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
+        >
+          <Edit3 className="h-4 w-4" />
+          Edit
+        </Link>
+        <div className="w-px self-stretch bg-gray-100 dark:bg-gray-700" />
+        <Link
+          to={`/resumes/${resume.id}/insights`}
+          onClick={e => e.stopPropagation()}
+          className="flex-1 flex items-center justify-center gap-2 px-4 py-3 text-sm font-medium text-gray-900 dark:text-white hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
+        >
+          <BarChart3 className="h-4 w-4" />
+          Insights
+        </Link>
+        <div className="w-px self-stretch bg-gray-100 dark:bg-gray-700" />
+        <button
+          onClick={(e) => { e.stopPropagation(); onDelete(resume.id); }}
+          className="flex items-center justify-center gap-2 px-4 py-3 text-sm font-medium text-gray-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
+        >
+          <Trash2 className="h-4 w-4" />
+        </button>
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 // ──────────────────────────────────────────────────────────────────
 // Flow Card
@@ -462,13 +611,13 @@ const FlowCard: React.FC<FlowCardProps> = ({ flow, onDelete, formatRelativeTime 
   return (
     <div
       onClick={() => navigate(`/resumes/flow/${flow.id}`)}
-      className="group relative flex flex-col bg-white dark:bg-gray-800 rounded-2xl border-2 border-gray-100 dark:border-gray-700 shadow-sm hover:shadow-md transition-all overflow-hidden cursor-pointer"
+      className="group relative flex flex-col bg-indigo-50/60 dark:bg-indigo-950/30 rounded-2xl border-2 border-indigo-100 dark:border-indigo-800/50 shadow-sm hover:shadow-md transition-all overflow-hidden cursor-pointer"
     >
       {/* Card body */}
       <div className="flex-1 p-5">
         <div className="flex items-start gap-4">
           {/* Flow icon avatar */}
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-indigo-100 dark:bg-indigo-800/60 text-indigo-600 dark:text-indigo-300">
             <GitMerge className="h-6 w-6" />
           </div>
 
@@ -497,7 +646,7 @@ const FlowCard: React.FC<FlowCardProps> = ({ flow, onDelete, formatRelativeTime 
       </div>
 
       {/* Card Actions */}
-      <div className="flex border-t border-gray-100 dark:border-gray-700">
+      <div className="flex border-t border-indigo-100 dark:border-indigo-800/50">
         <button
           onClick={(e) => { e.stopPropagation(); navigate(`/resumes/flow/${flow.id}`); }}
           className="flex-1 flex items-center justify-center gap-2 px-4 py-3 text-sm font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
@@ -505,7 +654,7 @@ const FlowCard: React.FC<FlowCardProps> = ({ flow, onDelete, formatRelativeTime 
           <Edit3 className="h-4 w-4" />
           Open
         </button>
-        <div className="w-px self-stretch bg-gray-100 dark:bg-gray-700" />
+        <div className="w-px self-stretch bg-indigo-100 dark:bg-indigo-800/50" />
         <button
           onClick={(e) => { e.stopPropagation(); onDelete(flow.id); }}
           className="flex items-center justify-center gap-2 px-4 py-3 text-sm font-medium text-gray-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"

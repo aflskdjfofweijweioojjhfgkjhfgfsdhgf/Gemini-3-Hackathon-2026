@@ -14,6 +14,7 @@ import {
 } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import {
+    CreatedFor,
     DEFAULT_SUBSCRIPTION,
     DocumentType,
     FlowDoc,
@@ -26,7 +27,7 @@ import {
     ResumeNode,
     ResumeVersion,
     StoredFeedback,
-    UserProfile,
+    UserProfile
 } from '../types';
 import { db, functions } from './firebase';
 
@@ -355,6 +356,10 @@ export async function saveNode(node: ResumeNode): Promise<boolean> {
             createdAt: node.createdAt,
             updatedAt: node.updatedAt,
             analysisCount: 0,
+            resumeTitle: node.resumeTitle ?? '',
+            description: node.description ?? '',
+            createdForOrg: node.createdFor?.organization ?? '',
+            createdForUrl: node.createdFor?.url ?? '',
         };
         // Fire-and-forget — index write failure shouldn't block the main save
         void setDoc(indexDoc(node.uid, node.id), indexEntry).catch((err) => {
@@ -386,11 +391,66 @@ export async function updateNodeDoc(node: ResumeNode): Promise<boolean> {
             roleName: node.data.workExperience?.[0]?.roleName || '',
             branchName: node.branchName,
             updatedAt: node.updatedAt,
+            resumeTitle: node.resumeTitle ?? '',
+            description: node.description ?? '',
+            createdForOrg: node.createdFor?.organization ?? '',
+            createdForUrl: node.createdFor?.url ?? '',
         }).catch(() => { /* index may not exist yet for legacy nodes */ });
 
         return true;
     } catch (error) {
         console.error('[firestoreService] updateNodeDoc failed:', error);
+        return false;
+    }
+}
+
+/**
+ * Atomically updates card-editable fields on both the resumeNode document
+ * and its corresponding resumeIndex entry. Used by inline card editing.
+ *
+ * @param uid - Firebase user ID
+ * @param nodeId - Resume node ID
+ * @param fields - Partial bag of editable card fields
+ * @returns true if the batch write succeeded
+ */
+export async function updateResumeCardFields(
+    uid: string,
+    nodeId: string,
+    fields: {
+        resumeTitle?: string;
+        description?: string;
+        createdFor?: CreatedFor;
+    },
+): Promise<boolean> {
+    try {
+        const now = Date.now();
+        const batch = writeBatch(db);
+
+        // Build the node-level update
+        const nodeUpdate: Record<string, unknown> = { updatedAt: now };
+        if (fields.resumeTitle !== undefined) nodeUpdate.resumeTitle = fields.resumeTitle;
+        if (fields.description !== undefined) nodeUpdate.description = fields.description;
+        if (fields.createdFor !== undefined) nodeUpdate.createdFor = fields.createdFor;
+
+        batch.update(nodeDoc(uid, nodeId), nodeUpdate);
+
+        // Build the index-level update (flattened card fields)
+        const indexUpdate: Record<string, unknown> = { updatedAt: now };
+        if (fields.resumeTitle !== undefined) indexUpdate.resumeTitle = fields.resumeTitle;
+        if (fields.description !== undefined) indexUpdate.description = fields.description;
+        if (fields.createdFor?.organization !== undefined) {
+            indexUpdate.createdForOrg = fields.createdFor.organization;
+        }
+        if (fields.createdFor?.url !== undefined) {
+            indexUpdate.createdForUrl = fields.createdFor.url;
+        }
+
+        batch.update(indexDoc(uid, nodeId), indexUpdate);
+
+        await batch.commit();
+        return true;
+    } catch (error) {
+        console.error('[firestoreService] updateResumeCardFields failed:', error);
         return false;
     }
 }
