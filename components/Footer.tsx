@@ -1,40 +1,20 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
 import { APP_NAME, COMPANY_NAME } from '../constants';
 
 /**
- * Global footer with auto-reveal behaviour.
+ * Global footer anchored to the bottom of the page content.
  *
- * On mobile (< sm), the footer is fixed to the bottom of the viewport
- * and slides up into view only when the user has scrolled to the very
- * bottom of the page. Scrolling away from the bottom slides it back
- * down — like a reverse auto-hiding header.
+ * Sits in normal document flow after all page content. The parent
+ * layout uses `min-h-screen` + `flex flex-col` and this footer uses
+ * `mt-auto` to push itself to the viewport bottom when content is
+ * short. When content is long, it simply appears after scrolling
+ * past everything — never overlaps.
  *
- * On larger screens (≥ sm), the footer renders inline in the normal
- * document flow (static position, always visible at the page bottom).
+ * Compact on mobile, slightly more spacious on larger screens.
  */
 const Footer: React.FC = () => {
   const year = new Date().getFullYear();
-  const [atBottom, setAtBottom] = useState(false);
-
-  const checkBottom = useCallback(() => {
-    const scrollY = window.scrollY || window.pageYOffset;
-    const windowH = window.innerHeight;
-    const docH = document.documentElement.scrollHeight;
-    // Trigger when within 40px of the bottom
-    setAtBottom(scrollY + windowH >= docH - 40);
-  }, []);
-
-  useEffect(() => {
-    window.addEventListener('scroll', checkBottom, { passive: true });
-    window.addEventListener('resize', checkBottom, { passive: true });
-    checkBottom();
-
-    return () => {
-      window.removeEventListener('scroll', checkBottom);
-      window.removeEventListener('resize', checkBottom);
-    };
-  }, [checkBottom]);
 
   const links = [
     { to: '/', label: 'Home' },
@@ -46,20 +26,11 @@ const Footer: React.FC = () => {
   ];
 
   return (
-    <footer
-      className={[
-        'border-t border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900',
-        'transition-transform duration-300 ease-in-out',
-        'fixed bottom-0 left-0 right-0 z-30',
-        atBottom ? 'translate-y-0' : 'translate-y-full',
-      ].join(' ')}
-    >
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6">
+    <footer className="border-t border-gray-100 dark:border-gray-800 mt-auto bg-white dark:bg-gray-900">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
 
-        {/* Top row: company + links */}
+        {/* Company + links */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 sm:gap-6 mb-4 sm:mb-8">
-
-          {/* Company block */}
           <div className="shrink-0">
             <p className="text-sm font-semibold text-gray-900 dark:text-white tracking-tight">
               {APP_NAME}
@@ -69,7 +40,6 @@ const Footer: React.FC = () => {
             </p>
           </div>
 
-          {/* Navigation links — 3-col grid on mobile, inline on sm+ */}
           <nav className="w-full sm:w-auto">
             <div className="grid grid-cols-3 gap-x-4 gap-y-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-x-6 sm:gap-y-2 text-xs text-gray-400 dark:text-gray-500">
               {links.map(link => (
@@ -92,8 +62,8 @@ const Footer: React.FC = () => {
           </nav>
         </div>
 
-        {/* Bottom row: copyright + location */}
-        <div className="border-t border-gray-100 dark:border-gray-800 pt-4 sm:pt-6 flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-3">
+        {/* Copyright */}
+        <div className="border-t border-gray-100 dark:border-gray-800 pt-4 sm:pt-6 flex flex-col sm:flex-row items-center justify-between gap-2">
           <p className="text-[11px] text-gray-300 dark:text-gray-600">
             © {year} {COMPANY_NAME}. All rights reserved.
           </p>
