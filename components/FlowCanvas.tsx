@@ -44,7 +44,6 @@ import {
 } from 'lucide-react';
 import React, { memo, useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import { FlowDoc, ResumeIndexEntry, ResumeNode as ResumeNodeType } from '../types';
-import DevTools from './Devtools';
 import ResumeCard from './ResumeCard';
 
 // ── Layout constants (node dimensions for ELK) ─────────────────
@@ -1151,7 +1150,6 @@ const LayoutFlow: React.FC<{
                     className="!bg-white dark:!bg-gray-800 !border-gray-200 dark:!border-gray-700 !shadow-lg !rounded-xl"
                     fitViewOptions={{ padding: 0.15 }}
                 />
-                <DevTools />
             </ReactFlow>
         </div>
     );
