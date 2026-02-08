@@ -1,48 +1,136 @@
 import { Check, Clock, GitBranch, Loader2, RotateCcw } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { PERSONA_MAP } from '../ai_personas';
 import { ActivityItem, Persona } from '../types';
 
-/**
- * Rotating status messages shown during active processing steps.
- * Gives users confidence the system is working, not stalled.
- */
-const PROCESSING_MESSAGES = [
-    'Analyzing document structure…',
-    'Distilling the essence…',
-    'Measuring against standards…',
-    'Mapping career trajectory…',
-    'Evaluating key achievements…',
-    'Parsing professional experience…',
-    'Calibrating insights…',
-    'Cross-referencing skill sets…',
-    'Building your profile…',
-    'Almost there — finalizing…',
+// ---------------------------------------------------------------------------
+// Time-staged processing messages
+// ---------------------------------------------------------------------------
+// Tone: Sam Altman — optimistic, visionary, earnest, slightly grand.
+// Stages progress from vague/exploratory → specific/precise over ~60 s.
+// ---------------------------------------------------------------------------
+
+/** Each inner array corresponds to a ~10-second time window. */
+const STAGED_MESSAGES: string[][] = [
+    // Stage 0 — 0-10 s: Vague, exploratory, setting the scene
+    [
+        'Reading between the lines…',
+        'Taking in the full picture…',
+        'Understanding the shape of your story…',
+        'Opening up a fascinating document…',
+        'Absorbing everything you\'ve built so far…',
+        'Looking at this with fresh eyes…',
+        'Starting to see what we\'re working with…',
+    ],
+    // Stage 1 — 11-20 s: Finding structure and intent
+    [
+        'Finding the signal in the noise…',
+        'Connecting the throughlines of your career…',
+        'Identifying the patterns that matter…',
+        'Recognizing your unique inflection points…',
+        'Mapping the arc of your professional journey…',
+        'Uncovering the narrative only you can tell…',
+        'Seeing how the pieces fit together…',
+    ],
+    // Stage 2 — 21-30 s: Active analysis, growing precision
+    [
+        'Weighing impact against potential…',
+        'Benchmarking against what great looks like…',
+        'Evaluating depth and breadth of expertise…',
+        'Analyzing where your skills intersect…',
+        'Measuring the things that actually matter…',
+        'Assessing the signals of real leadership…',
+        'Quantifying what sets you apart…',
+    ],
+    // Stage 3 — 31-40 s: Calibrating, refining
+    [
+        'Calibrating our confidence on every dimension…',
+        'Refining the analysis layer by layer…',
+        'Cross-referencing against industry benchmarks…',
+        'Sharpening the recommendations for you…',
+        'Building a competitive profile worth reading…',
+        'Distilling this into actionable intelligence…',
+        'Fine-tuning the details…',
+    ],
+    // Stage 4 — 41-50 s: Wrapping up
+    [
+        'Putting the finishing touches on your insights…',
+        'Running final quality checks…',
+        'Synthesizing everything into a clear picture…',
+        'Making sure nothing important was missed…',
+        'Assembling the complete analysis…',
+        'Polishing the results to a high shine…',
+    ],
+    // Stage 5 — 51 s+: Patience, it's worth it
+    [
+        'The best insights are worth an extra moment…',
+        'Great analysis takes a little more time…',
+        'Still working — this one\'s worth the wait…',
+        'Almost there — perfecting the final details…',
+        'Wrapping up — thank you for your patience…',
+        'Just a few more seconds of magic…',
+    ],
 ];
 
 /** Interval in milliseconds between message rotations. */
-const MESSAGE_ROTATE_MS = 3_000;
+const MESSAGE_ROTATE_MS = 6_000;
+
+/** Duration of each time stage in milliseconds. */
+const STAGE_DURATION_MS = 10_000;
 
 /**
- * Cycles through {@link PROCESSING_MESSAGES} on a timer.
- * Only ticks while the component is mounted (i.e. a step is active).
+ * Picks a random element from an array.
  */
-function useRotatingMessage(): string {
-    const [index, setIndex] = useState(0);
-
-    useEffect(() => {
-        const timer = setInterval(() => {
-            setIndex(prev => (prev + 1) % PROCESSING_MESSAGES.length);
-        }, MESSAGE_ROTATE_MS);
-        return () => clearInterval(timer);
-    }, []);
-
-    return PROCESSING_MESSAGES[index];
+function pickRandom(items: string[]): string {
+    return items[Math.floor(Math.random() * items.length)];
 }
 
 /**
- * Renders rotating status text and a reassurance message below the active step label.
- * Prevents users from thinking the page is stalled during long AI operations.
+ * Cycles through time-staged processing messages with random, non-repeating
+ * selection within each stage. Progresses from vague/exploratory to
+ * specific/precise as elapsed time increases.
+ *
+ * Messages rotate every {@link MESSAGE_ROTATE_MS} (6 s) and advance through
+ * stages every {@link STAGE_DURATION_MS} (10 s), covering ~60 s of
+ * total processing time before looping the final stage.
+ */
+function useRotatingMessage(): string {
+    const [message, setMessage] = useState(() => pickRandom(STAGED_MESSAGES[0]));
+    const usedRef = useRef<Map<number, Set<string>>>(new Map());
+    const startRef = useRef(Date.now());
+
+    useEffect(() => {
+        const timer = setInterval(() => {
+            const elapsed = Date.now() - startRef.current;
+            const stageIndex = Math.min(
+                Math.floor(elapsed / STAGE_DURATION_MS),
+                STAGED_MESSAGES.length - 1,
+            );
+            const pool = STAGED_MESSAGES[stageIndex];
+            const used = usedRef.current;
+
+            let seen = used.get(stageIndex);
+            if (!seen || seen.size >= pool.length) {
+                seen = new Set();
+                used.set(stageIndex, seen);
+            }
+
+            const available = pool.filter(m => !seen!.has(m));
+            const pick = pickRandom(available);
+            seen.add(pick);
+
+            setMessage(pick);
+        }, MESSAGE_ROTATE_MS);
+
+        return () => clearInterval(timer);
+    }, []);
+
+    return message;
+}
+
+/**
+ * Renders a rotating status message and a reassurance note below
+ * the active processing step. Messages fade in and out with each rotation.
  */
 const ActiveStepFeedback: React.FC = () => {
     const message = useRotatingMessage();
@@ -51,7 +139,7 @@ const ActiveStepFeedback: React.FC = () => {
         <div className="mt-1.5 space-y-1">
             <p
                 key={message}
-                className="text-xs text-indigo-600 dark:text-indigo-400 italic animate-fade-in"
+                className="text-xs text-indigo-600 dark:text-indigo-400 italic animate-fade-in-out"
             >
                 {message}
             </p>
