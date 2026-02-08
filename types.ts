@@ -574,3 +574,24 @@ export interface FlowDoc {
   /** When this flow was last modified (Unix ms) */
   updatedAt: number;
 }
+
+/**
+ * Lightweight index entry for rendering flow cards on the list page.
+ * Mirrors the denormalization pattern used by ResumeIndexEntry.
+ *
+ * Stored in `users/{uid}/flowIndex/{flowId}`.
+ */
+export interface FlowIndexEntry {
+  /** Flow document ID */
+  id: string;
+  /** Firebase user ID of the owner */
+  uid: string;
+  /** User-facing title */
+  title: string;
+  /** Number of source resumes in this flow */
+  sourceResumeCount: number;
+  /** When this flow was created (Unix ms) */
+  createdAt: number;
+  /** When this flow was last modified (Unix ms) */
+  updatedAt: number;
+}

@@ -17,6 +17,7 @@ import {
     DEFAULT_SUBSCRIPTION,
     DocumentType,
     FlowDoc,
+    FlowIndexEntry,
     InsightSnapshot,
     LegalConsent,
     NodeSummary,
@@ -920,14 +921,46 @@ function flowDoc(uid: string, flowId: string) {
 }
 
 /**
- * Creates a new flow document in Firestore.
+ * Returns the Firestore collection reference for a user's flow index.
+ *
+ * Path: `users/{uid}/flowIndex`
+ */
+function flowIndexCol(uid: string) {
+    return collection(db, 'users', uid, 'flowIndex');
+}
+
+/**
+ * Returns the Firestore document reference for a single flow index entry.
+ *
+ * Path: `users/{uid}/flowIndex/{flowId}`
+ */
+function flowIndexDoc(uid: string, flowId: string) {
+    return doc(db, 'users', uid, 'flowIndex', flowId);
+}
+
+/**
+ * Creates a new flow document and its corresponding index entry
+ * in a single atomic batch write.
  *
  * @param flow - The complete FlowDoc to persist
  * @returns true if the write succeeded
  */
 export async function createFlow(flow: FlowDoc): Promise<boolean> {
     try {
-        await setDoc(flowDoc(flow.uid, flow.id), flow);
+        const batch = writeBatch(db);
+        batch.set(flowDoc(flow.uid, flow.id), flow);
+
+        const indexEntry: FlowIndexEntry = {
+            id: flow.id,
+            uid: flow.uid,
+            title: flow.title,
+            sourceResumeCount: flow.sourceResumeIds.length,
+            createdAt: flow.createdAt,
+            updatedAt: flow.updatedAt,
+        };
+        batch.set(flowIndexDoc(flow.uid, flow.id), indexEntry);
+
+        await batch.commit();
         return true;
     } catch (error) {
         console.error('[firestoreService] createFlow failed:', error);
@@ -953,4 +986,74 @@ export async function getFlow(
         console.error('[firestoreService] getFlow failed:', error);
         return null;
     }
+}
+
+/**
+ * Updates the title of an existing flow and its index entry atomically.
+ * Also bumps the `updatedAt` timestamp on both documents.
+ *
+ * @param uid - Firebase user ID
+ * @param flowId - The flow document ID
+ * @param title - The new title
+ * @returns true if the write succeeded
+ */
+export async function updateFlowTitle(
+    uid: string,
+    flowId: string,
+    title: string,
+): Promise<boolean> {
+    try {
+        const now = Date.now();
+        const batch = writeBatch(db);
+        batch.update(flowDoc(uid, flowId), { title, updatedAt: now });
+        batch.update(flowIndexDoc(uid, flowId), { title, updatedAt: now });
+        await batch.commit();
+        return true;
+    } catch (error) {
+        console.error('[firestoreService] updateFlowTitle failed:', error);
+        return false;
+    }
+}
+
+/**
+ * Deletes a flow and its index entry atomically.
+ *
+ * @param uid - Firebase user ID
+ * @param flowId - The flow document ID
+ * @returns true if the delete succeeded
+ */
+export async function deleteFlow(
+    uid: string,
+    flowId: string,
+): Promise<boolean> {
+    try {
+        const batch = writeBatch(db);
+        batch.delete(flowDoc(uid, flowId));
+        batch.delete(flowIndexDoc(uid, flowId));
+        await batch.commit();
+        return true;
+    } catch (error) {
+        console.error('[firestoreService] deleteFlow failed:', error);
+        return false;
+    }
+}
+
+/**
+ * Subscribes to the flow index collection for a user.
+ * Delivers lightweight FlowIndexEntry documents for card rendering.
+ *
+ * @param uid - Firebase user ID
+ * @param callback - Receives the full array of index entries on each change
+ * @returns Unsubscribe function
+ */
+export function onFlowIndexChange(
+    uid: string,
+    callback: (entries: FlowIndexEntry[]) => void
+): Unsubscribe {
+    return onSnapshot(flowIndexCol(uid), (snap) => {
+        const entries = snap.docs.map(d => d.data() as FlowIndexEntry);
+        callback(entries);
+    }, (error) => {
+        console.error('[firestoreService] onFlowIndexChange error:', error);
+    });
 }

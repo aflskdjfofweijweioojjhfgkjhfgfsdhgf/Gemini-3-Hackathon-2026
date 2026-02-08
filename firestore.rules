@@ -245,6 +245,30 @@ service cloud.firestore {
         // DELETE: owner only
         allow delete: if isOwner(userId);
       }
+
+      // ────────────────────────────────────────────────────────
+      // Flow Index (lightweight cards for list pages)
+      // ────────────────────────────────────────────────────────
+
+      match /flowIndex/{flowId} {
+        allow read: if isOwner(userId);
+
+        allow create: if isOwner(userId)
+          && isString(request.resource.data.id)
+          && isString(request.resource.data.uid)
+          && uidMatchesAuth()
+          && isString(request.resource.data.title)
+          && isNumber(request.resource.data.sourceResumeCount)
+          && isNumber(request.resource.data.createdAt)
+          && isNumber(request.resource.data.updatedAt);
+
+        allow update: if isOwner(userId)
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.createdAt == resource.data.createdAt;
+
+        allow delete: if isOwner(userId);
+      }
     }
 
     // ──────────────────────────────────────────────────────────

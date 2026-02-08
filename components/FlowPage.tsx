@@ -1,13 +1,15 @@
-import { ArrowRight, FileText, Loader2 } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import { ArrowRight, Check, FileText, Loader2 } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { getFlow } from '../services/firestoreService';
+import { getFlow, updateFlowTitle } from '../services/firestoreService';
 import { FlowDoc } from '../types';
 
+/** Debounce delay for auto-saving the title (ms). */
+const SAVE_DELAY = 800;
+
 /**
- * Placeholder page for a resume flow.
- * Reads the FlowDoc from Firestore and displays the selected resumes.
+ * Flow detail page with an inline-editable title that auto-saves.
  *
  * Route: `/resumes/flow/:flowId`
  */
@@ -20,6 +22,12 @@ const FlowPage: React.FC = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
+    // ── Editable title state ─────────────────────────────────
+    const [title, setTitle] = useState('');
+    const [saving, setSaving] = useState(false);
+    const [saved, setSaved] = useState(false);
+    const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
     useEffect(() => {
         if (!currentUser || !flowId) return;
 
@@ -27,12 +35,44 @@ const FlowPage: React.FC = () => {
             const doc = await getFlow(currentUser.uid, flowId);
             if (doc) {
                 setFlow(doc);
+                setTitle(doc.title);
             } else {
                 setError('Flow not found.');
             }
             setLoading(false);
         })();
     }, [currentUser, flowId]);
+
+    /** Debounced auto-save when the title changes. */
+    const handleTitleChange = useCallback(
+        (e: React.ChangeEvent<HTMLInputElement>) => {
+            const newTitle = e.target.value;
+            setTitle(newTitle);
+            setSaved(false);
+
+            // Clear any pending save
+            if (saveTimer.current) clearTimeout(saveTimer.current);
+
+            if (!currentUser || !flowId || !newTitle.trim()) return;
+
+            saveTimer.current = setTimeout(async () => {
+                setSaving(true);
+                await updateFlowTitle(currentUser.uid, flowId, newTitle.trim());
+                setSaving(false);
+                setSaved(true);
+                // Clear the "saved" indicator after 2 s
+                setTimeout(() => setSaved(false), 2000);
+            }, SAVE_DELAY);
+        },
+        [currentUser, flowId],
+    );
+
+    // Cleanup timer on unmount
+    useEffect(() => {
+        return () => {
+            if (saveTimer.current) clearTimeout(saveTimer.current);
+        };
+    }, []);
 
     if (loading) {
         return (
@@ -60,17 +100,30 @@ const FlowPage: React.FC = () => {
         <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
             {/* Header */}
             <div className="flex items-center justify-between mb-8">
-                <div>
-                    <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-                        {flow.title}
-                    </h1>
+                <div className="flex-1 min-w-0">
+                    {/* Editable title */}
+                    <div className="flex items-center gap-2">
+                        <input
+                            type="text"
+                            value={title}
+                            onChange={handleTitleChange}
+                            className="text-2xl font-bold text-gray-900 dark:text-white bg-transparent border-b-2 border-transparent hover:border-gray-300 dark:hover:border-gray-600 focus:border-indigo-500 dark:focus:border-indigo-400 focus:outline-none transition-colors w-full min-w-0 py-0.5"
+                            placeholder="Untitled Flow"
+                        />
+                        {saving && (
+                            <Loader2 className="h-4 w-4 animate-spin text-indigo-500 shrink-0" />
+                        )}
+                        {saved && (
+                            <Check className="h-4 w-4 text-emerald-500 shrink-0" />
+                        )}
+                    </div>
                     <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
                         {flow.sourceResumeIds.length} resume{flow.sourceResumeIds.length !== 1 ? 's' : ''} in this flow
                     </p>
                 </div>
                 <button
                     onClick={() => navigate('/resumes')}
-                    className="text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                    className="text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white shrink-0 ml-4"
                 >
                     ← Back
                 </button>
