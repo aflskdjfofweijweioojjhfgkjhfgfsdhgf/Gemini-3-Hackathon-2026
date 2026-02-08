@@ -4,11 +4,22 @@ import { APP_NAME, COMPANY_NAME } from '../constants';
 
 /**
  * Global footer used across all pages (public and authenticated).
+ *
  * Displays company information, location, and essential legal/navigation links.
- * Minimal, editorial aesthetic matching the "Sam Altman" design language.
+ * On mobile (< sm) links are arranged in a 2-column grid to prevent overflow.
+ * On larger screens, links flow inline with flex-wrap.
  */
 const Footer: React.FC = () => {
   const year = new Date().getFullYear();
+
+  const links = [
+    { to: '/', label: 'Home' },
+    { to: '/about', label: 'About' },
+    { to: '/pricing', label: 'Pricing' },
+    { to: '/privacy', label: 'Privacy' },
+    { to: '/terms', label: 'Terms' },
+    { to: '/cookies', label: 'Cookies' },
+  ];
 
   return (
     <footer className="border-t border-gray-100 dark:border-gray-800 mt-auto">
@@ -27,15 +38,25 @@ const Footer: React.FC = () => {
             </p>
           </div>
 
-          {/* Navigation links */}
-          <nav className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-gray-400 dark:text-gray-500">
-            <Link to="/" className="hover:text-gray-900 dark:hover:text-white transition-colors">Home</Link>
-            <Link to="/about" className="hover:text-gray-900 dark:hover:text-white transition-colors">About</Link>
-            <Link to="/pricing" className="hover:text-gray-900 dark:hover:text-white transition-colors">Pricing</Link>
-            <Link to="/privacy" className="hover:text-gray-900 dark:hover:text-white transition-colors">Privacy</Link>
-            <Link to="/terms" className="hover:text-gray-900 dark:hover:text-white transition-colors">Terms</Link>
-            <Link to="/cookies" className="hover:text-gray-900 dark:hover:text-white transition-colors">Cookies</Link>
-            <a href="#" className="termly-display-preferences hover:text-gray-900 dark:hover:text-white transition-colors">Consent Preferences</a>
+          {/* Navigation links — grid on mobile, flex-wrap on sm+ */}
+          <nav className="w-full sm:w-auto">
+            <div className="grid grid-cols-2 gap-x-6 gap-y-2 sm:flex sm:flex-wrap sm:items-center sm:gap-x-6 sm:gap-y-2 text-xs text-gray-400 dark:text-gray-500">
+              {links.map(link => (
+                <Link
+                  key={link.to}
+                  to={link.to}
+                  className="hover:text-gray-900 dark:hover:text-white transition-colors"
+                >
+                  {link.label}
+                </Link>
+              ))}
+              <a
+                href="#"
+                className="termly-display-preferences hover:text-gray-900 dark:hover:text-white transition-colors"
+              >
+                Consent Preferences
+              </a>
+            </div>
           </nav>
         </div>
 
