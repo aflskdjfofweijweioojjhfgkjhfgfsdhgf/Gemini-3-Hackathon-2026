@@ -2,18 +2,23 @@ import { Check, Loader2 } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { getFlow, getResumeIndexEntries, updateFlowTitle } from '../services/firestoreService';
-import { FlowDoc, ResumeIndexEntry } from '../types';
-import FlowCanvas from './FlowCanvas';
+import {
+    getFlow,
+    getNodeShallow,
+    getResumeIndexEntries,
+    updateFlowTitle,
+} from '../services/firestoreService';
+import { FlowDoc, ResumeIndexEntry, ResumeNode } from '../types';
+import FlowCanvas, { SECTION_BLOCKS } from './FlowCanvas';
 
 /** Debounce delay for auto-saving the title (ms). */
 const SAVE_DELAY = 800;
 
 /**
- * Flow detail page with an editable title and a React Flow infinite canvas.
+ * Flow detail page with filter bar and React Flow infinite canvas.
  *
- * The canvas displays the flow as a root node connected to its child resume
- * cards via animated edges. Layout is left-to-right: flow root → resume cards.
+ * Fetches full ResumeNode data (shallow — no subcollections) so the canvas
+ * can expand resume cards to show structured content children.
  *
  * Route: `/resumes/flow/:flowId`
  */
@@ -24,8 +29,23 @@ const FlowPage: React.FC = () => {
 
     const [flow, setFlow] = useState<FlowDoc | null>(null);
     const [resumes, setResumes] = useState<ResumeIndexEntry[]>([]);
+    const [fullNodes, setFullNodes] = useState<ResumeNode[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+
+    // ── Filter state ─────────────────────────────────────────
+    const [activeFilters, setActiveFilters] = useState<Set<string>>(
+        () => new Set(SECTION_BLOCKS.map(b => b.key))
+    );
+
+    const toggleFilter = useCallback((key: string) => {
+        setActiveFilters(prev => {
+            const next = new Set(prev);
+            if (next.has(key)) next.delete(key);
+            else next.add(key);
+            return next;
+        });
+    }, []);
 
     // ── Editable title state ─────────────────────────────────
     const [title, setTitle] = useState('');
@@ -42,12 +62,20 @@ const FlowPage: React.FC = () => {
                 setFlow(doc);
                 setTitle(doc.title);
 
-                // Hydrate resume index entries for the canvas
+                // Fetch lightweight index entries for card display
                 const entries = await getResumeIndexEntries(
                     currentUser.uid,
                     doc.sourceResumeIds
                 );
                 setResumes(entries);
+
+                // Fetch full (shallow) nodes for expand children
+                const nodes = await Promise.all(
+                    doc.sourceResumeIds.map(id =>
+                        getNodeShallow(currentUser.uid, id)
+                    )
+                );
+                setFullNodes(nodes.filter(Boolean) as ResumeNode[]);
             } else {
                 setError('Flow not found.');
             }
@@ -62,9 +90,7 @@ const FlowPage: React.FC = () => {
             setTitle(newTitle);
             setSaved(false);
 
-            // Clear any pending save
             if (saveTimer.current) clearTimeout(saveTimer.current);
-
             if (!currentUser || !flowId || !newTitle.trim()) return;
 
             saveTimer.current = setTimeout(async () => {
@@ -78,11 +104,8 @@ const FlowPage: React.FC = () => {
         [currentUser, flowId],
     );
 
-    // Cleanup timer on unmount
     useEffect(() => {
-        return () => {
-            if (saveTimer.current) clearTimeout(saveTimer.current);
-        };
+        return () => { if (saveTimer.current) clearTimeout(saveTimer.current); };
     }, []);
 
     if (loading) {
@@ -109,11 +132,10 @@ const FlowPage: React.FC = () => {
 
     return (
         <div className="flex flex-col h-full -m-4 md:-m-6">
-            {/* ── Header bar ──────────────────────────────────────── */}
+            {/* ── Header bar ──────────────────────────────────── */}
             <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-lg border-b border-gray-200/60 dark:border-gray-700/60 shrink-0">
                 <div className="max-w-full mx-auto px-4 sm:px-6 lg:px-8">
                     <div className="flex items-center justify-between h-14 gap-4">
-                        {/* Left: Back + title */}
                         <div className="flex items-center gap-3 flex-1 min-w-0">
                             <button
                                 onClick={() => navigate('/resumes')}
@@ -128,14 +150,9 @@ const FlowPage: React.FC = () => {
                                 className="text-lg font-bold text-gray-900 dark:text-white bg-transparent border-b-2 border-transparent hover:border-gray-300 dark:hover:border-gray-600 focus:border-indigo-500 dark:focus:border-indigo-400 focus:outline-none transition-colors min-w-0 flex-1 py-0.5"
                                 placeholder="Untitled Flow"
                             />
-                            {saving && (
-                                <Loader2 className="h-4 w-4 animate-spin text-indigo-500 shrink-0" />
-                            )}
-                            {saved && (
-                                <Check className="h-4 w-4 text-emerald-500 shrink-0" />
-                            )}
+                            {saving && <Loader2 className="h-4 w-4 animate-spin text-indigo-500 shrink-0" />}
+                            {saved && <Check className="h-4 w-4 text-emerald-500 shrink-0" />}
                         </div>
-                        {/* Right: Resume count */}
                         <p className="text-xs text-gray-500 dark:text-gray-400 shrink-0">
                             {resumes.length} resume{resumes.length !== 1 ? 's' : ''}
                         </p>
@@ -143,9 +160,42 @@ const FlowPage: React.FC = () => {
                 </div>
             </div>
 
-            {/* ── Canvas ──────────────────────────────────────────── */}
+            {/* ── Filter bar ──────────────────────────────────── */}
+            <div className="bg-white/60 dark:bg-gray-800/60 backdrop-blur-sm border-b border-gray-100 dark:border-gray-700/40 shrink-0 overflow-x-auto">
+                <div className="flex items-center gap-1 px-4 sm:px-6 lg:px-8 py-2">
+                    <span className="text-[10px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider mr-2 shrink-0">
+                        Filter
+                    </span>
+                    {SECTION_BLOCKS.map(block => {
+                        const Icon = block.icon;
+                        const active = activeFilters.has(block.key);
+                        return (
+                            <button
+                                key={block.key}
+                                onClick={() => toggleFilter(block.key)}
+                                className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium transition-colors border shrink-0 ${active
+                                        ? 'bg-white dark:bg-gray-700 border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 shadow-sm'
+                                        : 'bg-transparent border-transparent text-gray-400 dark:text-gray-600 hover:text-gray-500 dark:hover:text-gray-400'
+                                    }`}
+                                title={block.label}
+                            >
+                                <Icon className="h-3 w-3" />
+                                <span className="hidden sm:inline">{block.label}</span>
+                            </button>
+                        );
+                    })}
+                </div>
+            </div>
+
+            {/* ── Canvas ──────────────────────────────────────── */}
             <div className="flex-1 min-h-0">
-                <FlowCanvas flow={flow} resumes={resumes} uid={currentUser!.uid} />
+                <FlowCanvas
+                    flow={flow}
+                    resumes={resumes}
+                    fullNodes={fullNodes}
+                    uid={currentUser!.uid}
+                    activeFilters={activeFilters}
+                />
             </div>
         </div>
     );
