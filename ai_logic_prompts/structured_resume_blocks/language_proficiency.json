@@ -1,0 +1,46 @@
+{
+    "_version": "1.0.0",
+    "_description": "Language proficiency block — a single spoken/written language with proficiency level. Custom type using ISO 639-1 language codes.",
+    "@context": {
+        "@vocab": "https://schema.org/",
+        "resume": "https://authenticate.careers/schema/"
+    },
+    "@type": "resume:LanguageProficiency",
+    "resume:language": {
+        "@type": "Text",
+        "description": "Language name (e.g. 'French', 'Mandarin Chinese', 'Spanish').",
+        "required": true
+    },
+    "resume:languageCode": {
+        "@type": "Text",
+        "description": "ISO 639-1 two-letter code (e.g. 'fr', 'zh', 'es').",
+        "nullable": true
+    },
+    "resume:proficiency": {
+        "@type": "Text",
+        "description": "Proficiency level.",
+        "required": true,
+        "enum": [
+            "native",
+            "fluent",
+            "professional",
+            "intermediate",
+            "basic"
+        ]
+    },
+    "resume:isNative": {
+        "@type": "Boolean",
+        "description": "True if this is the candidate's native or mother tongue.",
+        "default": false
+    },
+    "resume:certifications": {
+        "@type": "resume:TextArray",
+        "description": "Language certifications (e.g. 'DELF B2', 'JLPT N2', 'TOEFL 110').",
+        "nullable": true
+    },
+    "resume:sourceLines": {
+        "@type": "resume:IntegerArray",
+        "description": "1-based line numbers from the raw text extraction that contributed to this block.",
+        "required": true
+    }
+}

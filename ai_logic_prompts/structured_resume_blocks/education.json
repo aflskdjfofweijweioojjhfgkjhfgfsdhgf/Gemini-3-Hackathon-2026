@@ -1,0 +1,119 @@
+{
+    "_version": "1.0.0",
+    "_description": "Education block — a single educational credential (degree, diploma, certificate, bootcamp). Maps to Schema.org EducationalOccupationalCredential with custom resume extensions for GPA, honors, coursework, and thesis.",
+    "@context": {
+        "@vocab": "https://schema.org/",
+        "resume": "https://authenticate.careers/schema/"
+    },
+    "@type": "EducationalOccupationalCredential",
+    "credentialCategory": {
+        "@type": "Text",
+        "description": "The type of educational credential earned.",
+        "required": true,
+        "enum": [
+            "bachelor",
+            "master",
+            "doctorate",
+            "associate",
+            "diploma",
+            "certificate",
+            "high_school",
+            "bootcamp",
+            "professional_degree",
+            "postdoctoral",
+            "other"
+        ]
+    },
+    "educationalLevel": {
+        "@type": "Text",
+        "description": "Academic level (e.g. 'undergraduate', 'graduate', 'postgraduate').",
+        "nullable": true
+    },
+    "name": {
+        "@type": "Text",
+        "description": "Full degree name as stated on the resume (e.g. 'Bachelor of Science in Computer Science', 'MBA').",
+        "required": true
+    },
+    "about": {
+        "@type": "Text",
+        "description": "Field of study or major (e.g. 'Computer Science', 'Mechanical Engineering').",
+        "nullable": true
+    },
+    "resume:minor": {
+        "@type": "Text",
+        "description": "Minor or secondary concentration, if stated.",
+        "nullable": true
+    },
+    "resume:specialization": {
+        "@type": "Text",
+        "description": "Specialization or focus area within the major (e.g. 'Machine Learning', 'Finance').",
+        "nullable": true
+    },
+    "recognizedBy": {
+        "@type": "Organization",
+        "description": "The educational institution that awarded the credential.",
+        "required": true,
+        "properties": {
+            "name": {
+                "@type": "Text",
+                "description": "Institution name (e.g. 'MIT', 'University of Toronto').",
+                "required": true
+            },
+            "location": {
+                "@type": "Place",
+                "nullable": true,
+                "properties": {
+                    "address": {
+                        "@type": "PostalAddress",
+                        "nullable": true
+                    }
+                }
+            }
+        }
+    },
+    "startDate": {
+        "@type": "Date",
+        "description": "When the candidate began this program. ISO 8601 partial date.",
+        "nullable": true
+    },
+    "dateCreated": {
+        "@type": "Date",
+        "description": "Graduation or completion date. ISO 8601 partial date.",
+        "nullable": true
+    },
+    "resume:expectedGraduation": {
+        "@type": "Date",
+        "description": "Expected graduation date if not yet completed.",
+        "nullable": true
+    },
+    "resume:gpa": {
+        "@type": "Text",
+        "description": "Grade point average as stated (e.g. '3.8/4.0', '85%', 'First Class Honours').",
+        "nullable": true
+    },
+    "resume:honors": {
+        "@type": "Text",
+        "description": "Academic honors (e.g. 'Summa Cum Laude', 'Dean\\'s List', 'Distinction').",
+        "nullable": true
+    },
+    "resume:relevantCoursework": {
+        "@type": "resume:TextArray",
+        "description": "List of relevant courses mentioned on the resume.",
+        "nullable": true
+    },
+    "resume:thesis": {
+        "@type": "Text",
+        "description": "Thesis or dissertation title, if mentioned.",
+        "nullable": true
+    },
+    "resume:activities": {
+        "@type": "resume:TextArray",
+        "description": "Extracurricular activities, clubs, or organizations associated with this institution.",
+        "nullable": true
+    },
+    "resume:sourceLines": {
+        "@type": "resume:IntegerArray",
+        "description": "1-based line numbers from the raw text extraction that contributed to this block.",
+        "required": true
+    }
+}

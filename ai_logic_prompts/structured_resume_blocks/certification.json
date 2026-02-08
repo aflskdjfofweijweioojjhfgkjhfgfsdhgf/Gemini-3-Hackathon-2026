@@ -1,0 +1,56 @@
+{
+    "_version": "1.0.0",
+    "_description": "Certification block — a single professional certification or license. Maps to Schema.org EducationalOccupationalCredential with credentialCategory fixed to 'certification'.",
+    "@context": {
+        "@vocab": "https://schema.org/",
+        "resume": "https://authenticate.careers/schema/"
+    },
+    "@type": "EducationalOccupationalCredential",
+    "credentialCategory": "certification",
+    "name": {
+        "@type": "Text",
+        "description": "Full certification name (e.g. 'AWS Solutions Architect – Associate', 'PMP').",
+        "required": true
+    },
+    "recognizedBy": {
+        "@type": "Organization",
+        "description": "The issuing body.",
+        "required": true,
+        "properties": {
+            "name": {
+                "@type": "Text",
+                "description": "Issuing organization name (e.g. 'Amazon Web Services', 'PMI').",
+                "required": true
+            },
+            "url": {
+                "@type": "URL",
+                "nullable": true
+            }
+        }
+    },
+    "validFrom": {
+        "@type": "Date",
+        "description": "Date the certification was earned. ISO 8601.",
+        "nullable": true
+    },
+    "validThrough": {
+        "@type": "Date",
+        "description": "Expiration date, if applicable. Null means no expiration or not stated.",
+        "nullable": true
+    },
+    "resume:credentialId": {
+        "@type": "Text",
+        "description": "Credential ID or license number, if listed on the resume.",
+        "nullable": true
+    },
+    "resume:verificationUrl": {
+        "@type": "URL",
+        "description": "URL to verify the certification, if provided.",
+        "nullable": true
+    },
+    "resume:sourceLines": {
+        "@type": "resume:IntegerArray",
+        "description": "1-based line numbers from the raw text extraction that contributed to this block.",
+        "required": true
+    }
+}

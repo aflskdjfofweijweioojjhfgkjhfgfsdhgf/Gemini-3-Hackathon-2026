@@ -1,0 +1,100 @@
+{
+    "_version": "1.0.0",
+    "_description": "Volunteering block — a single volunteer role at an organization. Same structural shape as work_experience but typed as VolunteerRole. Omits employmentType. Maps to Schema.org OrganizationRole with additionalType VolunteerRole.",
+    "@context": {
+        "@vocab": "https://schema.org/",
+        "resume": "https://authenticate.careers/schema/"
+    },
+    "@type": "OrganizationRole",
+    "additionalType": "VolunteerRole",
+    "roleName": {
+        "@type": "Text",
+        "description": "Volunteer role title (e.g. 'Board Member', 'Mentor', 'Event Coordinator').",
+        "required": true
+    },
+    "startDate": {
+        "@type": "Date",
+        "description": "When the candidate started volunteering. ISO 8601 partial date.",
+        "nullable": true
+    },
+    "endDate": {
+        "@type": "Date",
+        "description": "When the candidate stopped volunteering. Null means ongoing.",
+        "nullable": true
+    },
+    "description": {
+        "@type": "Text",
+        "description": "Summary of the volunteer work.",
+        "nullable": true
+    },
+    "memberOf": {
+        "@type": "Organization",
+        "description": "The organization where the candidate volunteered.",
+        "required": true,
+        "properties": {
+            "name": {
+                "@type": "Text",
+                "description": "Organization name.",
+                "required": true
+            },
+            "url": {
+                "@type": "URL",
+                "nullable": true
+            },
+            "resume:cause": {
+                "@type": "Text",
+                "description": "The cause or mission of the organization (e.g. 'Education', 'Environment', 'Health').",
+                "nullable": true
+            }
+        }
+    },
+    "resume:responsibilities": {
+        "@type": "resume:TextArray",
+        "description": "Volunteer responsibilities and duties.",
+        "default": []
+    },
+    "resume:achievements": {
+        "@type": "resume:TextArray",
+        "description": "Notable accomplishments during the volunteer work.",
+        "default": []
+    },
+    "resume:bulletMeta": {
+        "@type": "resume:BulletMetaArray",
+        "description": "Per-bullet metadata — same structure as work_experience.bulletMeta.",
+        "items": {
+            "resume:lineNumber": {
+                "@type": "Integer"
+            },
+            "resume:text": {
+                "@type": "Text"
+            },
+            "resume:bulletType": {
+                "@type": "Text",
+                "enum": [
+                    "responsibility",
+                    "achievement",
+                    "metric",
+                    "context",
+                    "leadership",
+                    "collaboration"
+                ]
+            },
+            "resume:hasQuantifiedMetric": {
+                "@type": "Boolean"
+            },
+            "resume:extractedMetric": {
+                "@type": "Text",
+                "nullable": true
+            },
+            "resume:actionVerb": {
+                "@type": "Text",
+                "nullable": true
+            }
+        }
+    },
+    "resume:sourceLines": {
+        "@type": "resume:IntegerArray",
+        "description": "1-based line numbers from the raw text extraction that contributed to this block.",
+        "required": true
+    }
+}

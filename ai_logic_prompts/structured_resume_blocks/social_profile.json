@@ -1,0 +1,49 @@
+{
+    "_version": "1.0.0",
+    "_description": "Social profile block — a single social media or professional profile link. Multiple SocialProfiles compose the candidate's online presence. Uses the Schema.org sameAs pattern.",
+    "@context": {
+        "@vocab": "https://schema.org/",
+        "resume": "https://authenticate.careers/schema/"
+    },
+    "@type": "resume:SocialProfile",
+    "resume:platform": {
+        "@type": "Text",
+        "description": "The social platform or profile type.",
+        "required": true,
+        "enum": [
+            "linkedin",
+            "github",
+            "twitter",
+            "portfolio",
+            "stackoverflow",
+            "dribbble",
+            "behance",
+            "medium",
+            "youtube",
+            "kaggle",
+            "devto",
+            "personal_website",
+            "other"
+        ]
+    },
+    "url": {
+        "@type": "URL",
+        "description": "Full URL to the profile page.",
+        "required": true
+    },
+    "resume:username": {
+        "@type": "Text",
+        "description": "Username or handle on the platform, if discernible from the URL or text.",
+        "nullable": true
+    },
+    "resume:displayText": {
+        "@type": "Text",
+        "description": "How the link appeared on the resume (e.g. 'linkedin.com/in/jdoe' or '@jdoe').",
+        "nullable": true
+    },
+    "resume:sourceLines": {
+        "@type": "resume:IntegerArray",
+        "description": "1-based line numbers from the raw text extraction that contributed to this block.",
+        "required": true
+    }
+}

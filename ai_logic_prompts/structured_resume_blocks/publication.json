@@ -1,0 +1,67 @@
+{
+    "_version": "1.0.0",
+    "_description": "Publication block — a single paper, article, blog post, or conference talk. Maps to Schema.org ScholarlyArticle.",
+    "@context": {
+        "@vocab": "https://schema.org/",
+        "resume": "https://authenticate.careers/schema/"
+    },
+    "@type": "ScholarlyArticle",
+    "headline": {
+        "@type": "Text",
+        "description": "Title of the publication.",
+        "required": true
+    },
+    "datePublished": {
+        "@type": "Date",
+        "description": "Publication date. ISO 8601 partial date.",
+        "nullable": true
+    },
+    "publisher": {
+        "@type": "Organization",
+        "description": "Publisher, journal, or conference.",
+        "nullable": true,
+        "properties": {
+            "name": {
+                "@type": "Text",
+                "required": true
+            }
+        }
+    },
+    "url": {
+        "@type": "URL",
+        "description": "URL to the publication (DOI, arXiv, journal page, blog post).",
+        "nullable": true
+    },
+    "resume:publicationType": {
+        "@type": "Text",
+        "description": "Kind of publication.",
+        "nullable": true,
+        "enum": [
+            "journal_article",
+            "conference_paper",
+            "book_chapter",
+            "whitepaper",
+            "blog_post",
+            "patent",
+            "thesis",
+            "talk",
+            "poster",
+            "other"
+        ]
+    },
+    "resume:coAuthors": {
+        "@type": "resume:TextArray",
+        "description": "Names of co-authors, in the order they appeared.",
+        "nullable": true
+    },
+    "resume:doi": {
+        "@type": "Text",
+        "description": "Digital Object Identifier, if provided.",
+        "nullable": true
+    },
+    "resume:sourceLines": {
+        "@type": "resume:IntegerArray",
+        "description": "1-based line numbers from the raw text extraction that contributed to this block.",
+        "required": true
+    }
+}

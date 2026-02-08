@@ -1,0 +1,63 @@
+{
+    "_version": "1.0.0",
+    "_description": "Atomic leaf unit — a single classified line from the raw text extraction. Every line from Step 0 becomes a ResumePoint before being grouped into semantic blocks.",
+    "@context": {
+        "@vocab": "https://schema.org/",
+        "resume": "https://authenticate.careers/schema/"
+    },
+    "@type": "resume:ResumePoint",
+    "resume:lineNumber": {
+        "@type": "Integer",
+        "description": "1-based line number from the raw text extraction output (Step 0). Maps directly to NumberedLine.lineNumber."
+    },
+    "resume:content": {
+        "@type": "Text",
+        "description": "The exact text content of this line, as extracted."
+    },
+    "resume:category": {
+        "@type": "Text",
+        "description": "Semantic classification of what information this line carries.",
+        "enum": [
+            "name",
+            "contact",
+            "address",
+            "employer",
+            "role_title",
+            "date_range",
+            "location",
+            "work_mode",
+            "responsibility",
+            "achievement",
+            "degree",
+            "institution",
+            "field_of_study",
+            "skill",
+            "certification",
+            "social_url",
+            "summary",
+            "objective",
+            "volunteer_org",
+            "project_name",
+            "award",
+            "language",
+            "publication",
+            "reference",
+            "section_header",
+            "other"
+        ]
+    },
+    "resume:confidence": {
+        "@type": "Float",
+        "description": "Model's confidence in the category classification (0.0–1.0)."
+    },
+    "resume:parentBlockType": {
+        "@type": "Text",
+        "description": "Which block type this point will be grouped into (e.g. 'work_experience', 'education'). Null if unassigned.",
+        "nullable": true
+    },
+    "resume:parentBlockIndex": {
+        "@type": "Integer",
+        "description": "Zero-based index of the parent block within its type array (e.g. 2nd work experience entry = 1). Null if unassigned.",
+        "nullable": true
+    }
+}

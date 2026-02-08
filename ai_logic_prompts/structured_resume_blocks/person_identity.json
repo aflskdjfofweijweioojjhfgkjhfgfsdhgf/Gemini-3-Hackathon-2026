@@ -1,0 +1,59 @@
+{
+    "_version": "1.0.0",
+    "_description": "Person identity block — the resume owner's name, titles, and professional summary. Maps to Schema.org Person.",
+    "@context": {
+        "@vocab": "https://schema.org/",
+        "resume": "https://authenticate.careers/schema/"
+    },
+    "@type": "Person",
+    "givenName": {
+        "@type": "Text",
+        "description": "First / given name.",
+        "required": true
+    },
+    "familyName": {
+        "@type": "Text",
+        "description": "Last / family / surname.",
+        "required": true
+    },
+    "name": {
+        "@type": "Text",
+        "description": "Full display name as it appears on the resume (may include middle name, suffixes, etc.).",
+        "required": true
+    },
+    "additionalName": {
+        "@type": "Text",
+        "description": "Middle name or initial, if present.",
+        "nullable": true
+    },
+    "honorificPrefix": {
+        "@type": "Text",
+        "description": "Title prefix (Dr., Mr., Ms., Prof., etc.).",
+        "nullable": true
+    },
+    "honorificSuffix": {
+        "@type": "Text",
+        "description": "Title suffix (PhD, MBA, CPA, Jr., III, etc.).",
+        "nullable": true
+    },
+    "jobTitle": {
+        "@type": "Text",
+        "description": "Current or target professional title as stated on the resume (e.g. 'Senior Software Engineer').",
+        "nullable": true
+    },
+    "description": {
+        "@type": "Text",
+        "description": "Professional summary, objective statement, or personal branding statement. This is the candidate's self-description at the top of the resume.",
+        "nullable": true
+    },
+    "image": {
+        "@type": "URL",
+        "description": "URL to a headshot or profile photo, if embedded or linked in the resume.",
+        "nullable": true
+    },
+    "resume:sourceLines": {
+        "@type": "resume:IntegerArray",
+        "description": "1-based line numbers from the raw text extraction that contributed to this block.",
+        "required": true
+    }
+}

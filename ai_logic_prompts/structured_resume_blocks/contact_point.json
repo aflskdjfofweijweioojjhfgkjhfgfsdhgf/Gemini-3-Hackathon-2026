@@ -1,0 +1,50 @@
+{
+    "_version": "1.0.0",
+    "_description": "Contact point block — a single contact method (email, phone, fax, or website). Multiple ContactPoints form the candidate's contact info array. Maps to Schema.org ContactPoint.",
+    "@context": {
+        "@vocab": "https://schema.org/",
+        "resume": "https://authenticate.careers/schema/"
+    },
+    "@type": "ContactPoint",
+    "contactType": {
+        "@type": "Text",
+        "description": "The kind of contact method this entry represents.",
+        "required": true,
+        "enum": [
+            "email",
+            "phone",
+            "fax",
+            "website"
+        ]
+    },
+    "email": {
+        "@type": "Text",
+        "description": "Email address. Required when contactType is 'email'.",
+        "nullable": true
+    },
+    "telephone": {
+        "@type": "Text",
+        "description": "Phone number in E.164 or local format. Required when contactType is 'phone'.",
+        "nullable": true
+    },
+    "faxNumber": {
+        "@type": "Text",
+        "description": "Fax number. Required when contactType is 'fax'.",
+        "nullable": true
+    },
+    "url": {
+        "@type": "URL",
+        "description": "Personal website or portfolio URL. Required when contactType is 'website'.",
+        "nullable": true
+    },
+    "resume:label": {
+        "@type": "Text",
+        "description": "Optional display label (e.g. 'Work Phone', 'Personal Email').",
+        "nullable": true
+    },
+    "resume:sourceLines": {
+        "@type": "resume:IntegerArray",
+        "description": "1-based line numbers from the raw text extraction that contributed to this block.",
+        "required": true
+    }
+}

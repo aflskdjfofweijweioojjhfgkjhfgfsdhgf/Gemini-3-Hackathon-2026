@@ -1,0 +1,203 @@
+{
+    "_version": "1.0.0",
+    "_description": "Root composition — the complete structured resume that composes all entity blocks. This is the final output shape of the structured-resume-blocks prompt template (Step 1). It takes the raw text extraction from Step 0 and produces this fully structured document. Maps to Schema.org CreativeWork containing a Person with all resume sections.",
+    "@context": {
+        "@vocab": "https://schema.org/",
+        "resume": "https://authenticate.careers/schema/"
+    },
+    "@type": "CreativeWork",
+    "additionalType": "resume:StructuredResume",
+    "about": {
+        "@type": "Person",
+        "description": "The person this resume is for. See person_identity.json for the full schema.",
+        "required": true,
+        "$ref": "person_identity.json"
+    },
+    "resume:address": {
+        "@type": "PostalAddress",
+        "description": "Candidate's mailing address. See postal_address.json.",
+        "nullable": true,
+        "$ref": "postal_address.json"
+    },
+    "resume:contactPoints": {
+        "@type": "resume:Array",
+        "description": "All contact methods (email, phone, fax, website). See contact_point.json.",
+        "items": {
+            "$ref": "contact_point.json"
+        },
+        "default": []
+    },
+    "resume:socialProfiles": {
+        "@type": "resume:Array",
+        "description": "Social media and professional profile links. See social_profile.json.",
+        "items": {
+            "$ref": "social_profile.json"
+        },
+        "default": []
+    },
+    "resume:workExperience": {
+        "@type": "resume:Array",
+        "description": "Professional work history, ordered by date descending (most recent first). See work_experience.json.",
+        "items": {
+            "$ref": "work_experience.json"
+        },
+        "default": []
+    },
+    "resume:education": {
+        "@type": "resume:Array",
+        "description": "Educational credentials, ordered by date descending. See education.json.",
+        "items": {
+            "$ref": "education.json"
+        },
+        "default": []
+    },
+    "resume:volunteering": {
+        "@type": "resume:Array",
+        "description": "Volunteer roles. See volunteering.json.",
+        "items": {
+            "$ref": "volunteering.json"
+        },
+        "default": []
+    },
+    "resume:certifications": {
+        "@type": "resume:Array",
+        "description": "Professional certifications and licenses. See certification.json.",
+        "items": {
+            "$ref": "certification.json"
+        },
+        "default": []
+    },
+    "resume:skills": {
+        "@type": "resume:Array",
+        "description": "Skills with categories and proficiency levels. See skill.json.",
+        "items": {
+            "$ref": "skill.json"
+        },
+        "default": []
+    },
+    "resume:projects": {
+        "@type": "resume:Array",
+        "description": "Personal, academic, and open-source projects. See project.json.",
+        "items": {
+            "$ref": "project.json"
+        },
+        "default": []
+    },
+    "resume:awards": {
+        "@type": "resume:Array",
+        "description": "Awards, honors, and recognitions. See award.json.",
+        "items": {
+            "$ref": "award.json"
+        },
+        "default": []
+    },
+    "resume:languages": {
+        "@type": "resume:Array",
+        "description": "Spoken and written languages with proficiency. See language_proficiency.json.",
+        "items": {
+            "$ref": "language_proficiency.json"
+        },
+        "default": []
+    },
+    "resume:publications": {
+        "@type": "resume:Array",
+        "description": "Papers, articles, talks, and other publications. See publication.json.",
+        "items": {
+            "$ref": "publication.json"
+        },
+        "default": []
+    },
+    "resume:points": {
+        "@type": "resume:Array",
+        "description": "ALL atomic ResumePoints from the raw text extraction, each classified and grouped. This is the full traceability layer — every line of the original document is accounted for. See resume_point.json.",
+        "items": {
+            "$ref": "resume_point.json"
+        },
+        "default": []
+    },
+    "resume:sections": {
+        "@type": "resume:Array",
+        "description": "Ordered list of section headers as they appeared in the original resume. Preserves the candidate's chosen resume structure and section ordering.",
+        "items": {
+            "resume:sectionName": {
+                "@type": "Text",
+                "description": "Section heading text (e.g. 'Work Experience', 'Education', 'Skills')."
+            },
+            "resume:sectionType": {
+                "@type": "Text",
+                "description": "Normalized section type.",
+                "enum": [
+                    "summary",
+                    "objective",
+                    "work_experience",
+                    "education",
+                    "skills",
+                    "certifications",
+                    "projects",
+                    "volunteering",
+                    "awards",
+                    "languages",
+                    "publications",
+                    "references",
+                    "interests",
+                    "other"
+                ]
+            },
+            "resume:sourceLineStart": {
+                "@type": "Integer",
+                "description": "First line of this section in the raw text."
+            },
+            "resume:sourceLineEnd": {
+                "@type": "Integer",
+                "description": "Last line of this section in the raw text."
+            }
+        }
+    },
+    "resume:metadata": {
+        "@type": "resume:ExtractionMetadata",
+        "description": "Processing metadata for this structured extraction.",
+        "properties": {
+            "resume:extractedAt": {
+                "@type": "DateTime",
+                "description": "When this structured extraction was performed (ISO 8601)."
+            },
+            "resume:model": {
+                "@type": "Text",
+                "description": "The AI model used for extraction (e.g. 'gemini-2.5-flash')."
+            },
+            "resume:templateId": {
+                "@type": "Text",
+                "description": "The prompt template ID used (e.g. 'structured-resume-blocks')."
+            },
+            "resume:templateVersion": {
+                "@type": "Text",
+                "description": "Version of the prompt template (e.g. '1.0.0')."
+            },
+            "resume:rawTextLineCount": {
+                "@type": "Integer",
+                "description": "Total lines in the Step 0 raw text output."
+            },
+            "resume:classifiedLineCount": {
+                "@type": "Integer",
+                "description": "Number of lines successfully classified into blocks."
+            },
+            "resume:unclassifiedLineCount": {
+                "@type": "Integer",
+                "description": "Number of lines that could not be classified (section headers, decorative, etc.)."
+            },
+            "resume:documentLanguage": {
+                "@type": "Text",
+                "description": "Detected language from Step 0 (ISO 639-1)."
+            },
+            "resume:documentContentType": {
+                "@type": "Text",
+                "description": "Detected document type from Step 0 (resume, cover_letter, cv, unknown)."
+            }
+        }
+    },
+    "resume:warnings": {
+        "@type": "resume:TextArray",
+        "description": "Any extraction warnings — ambiguous sections, inconsistent dates, possible OCR errors, etc.",
+        "default": []
+    }
+}

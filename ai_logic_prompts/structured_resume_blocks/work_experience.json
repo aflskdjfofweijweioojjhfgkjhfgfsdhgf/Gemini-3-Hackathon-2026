@@ -1,0 +1,154 @@
+{
+    "_version": "1.0.0",
+    "_description": "Work experience block — a single position held at an organization. Contains the role, employer, dates, location, work mode, and per-bullet metadata. Maps to Schema.org OrganizationRole with custom resume extensions for bullet-level traceability.",
+    "@context": {
+        "@vocab": "https://schema.org/",
+        "resume": "https://authenticate.careers/schema/"
+    },
+    "@type": "OrganizationRole",
+    "roleName": {
+        "@type": "Text",
+        "description": "Job title as stated on the resume (e.g. 'Senior Software Engineer', 'VP of Marketing').",
+        "required": true
+    },
+    "startDate": {
+        "@type": "Date",
+        "description": "When the candidate started this role. ISO 8601 partial date (YYYY, YYYY-MM, or YYYY-MM-DD).",
+        "required": true
+    },
+    "endDate": {
+        "@type": "Date",
+        "description": "When the candidate left this role. Null or absent means 'Present' (current role).",
+        "nullable": true
+    },
+    "description": {
+        "@type": "Text",
+        "description": "Free-text role summary or overview, if the resume includes one above the bullet points.",
+        "nullable": true
+    },
+    "memberOf": {
+        "@type": "Organization",
+        "description": "The employer organization.",
+        "required": true,
+        "properties": {
+            "name": {
+                "@type": "Text",
+                "description": "Company or organization name.",
+                "required": true
+            },
+            "url": {
+                "@type": "URL",
+                "description": "Company website, if mentioned.",
+                "nullable": true
+            },
+            "location": {
+                "@type": "Place",
+                "description": "Where the company or office is located.",
+                "nullable": true,
+                "properties": {
+                    "address": {
+                        "@type": "PostalAddress",
+                        "description": "Office address (typically just city, region, country).",
+                        "nullable": true
+                    }
+                }
+            },
+            "resume:industry": {
+                "@type": "Text",
+                "description": "Industry sector inferred from company name/context (e.g. 'Technology', 'Healthcare').",
+                "nullable": true
+            }
+        }
+    },
+    "employmentType": {
+        "@type": "Text",
+        "description": "Type of employment arrangement.",
+        "nullable": true,
+        "enum": [
+            "FULL_TIME",
+            "PART_TIME",
+            "CONTRACT",
+            "INTERNSHIP",
+            "FREELANCE",
+            "TEMPORARY",
+            "APPRENTICESHIP",
+            "SEASONAL"
+        ]
+    },
+    "resume:workLocationType": {
+        "@type": "Text",
+        "description": "Remote/hybrid/office designation, if stated.",
+        "nullable": true,
+        "enum": [
+            "remote",
+            "hybrid",
+            "office",
+            "unspecified"
+        ]
+    },
+    "resume:department": {
+        "@type": "Text",
+        "description": "Department or team name, if mentioned (e.g. 'Engineering', 'Product').",
+        "nullable": true
+    },
+    "resume:responsibilities": {
+        "@type": "resume:TextArray",
+        "description": "Responsibility bullet points — what the candidate was tasked with doing.",
+        "default": []
+    },
+    "resume:achievements": {
+        "@type": "resume:TextArray",
+        "description": "Achievement bullet points — results, outcomes, and quantified impact.",
+        "default": []
+    },
+    "keywords": {
+        "@type": "resume:TextArray",
+        "description": "Technologies, tools, methodologies, and domain keywords mentioned in this role.",
+        "default": []
+    },
+    "resume:bulletMeta": {
+        "@type": "resume:BulletMetaArray",
+        "description": "Per-bullet metadata for every responsibility and achievement line, preserving source line traceability and classification.",
+        "items": {
+            "resume:lineNumber": {
+                "@type": "Integer",
+                "description": "1-based source line from raw text extraction."
+            },
+            "resume:text": {
+                "@type": "Text",
+                "description": "The full bullet text."
+            },
+            "resume:bulletType": {
+                "@type": "Text",
+                "description": "Classification of what this bullet communicates.",
+                "enum": [
+                    "responsibility",
+                    "achievement",
+                    "metric",
+                    "context",
+                    "leadership",
+                    "collaboration"
+                ]
+            },
+            "resume:hasQuantifiedMetric": {
+                "@type": "Boolean",
+                "description": "True if the bullet contains a measurable result (percentage, dollar amount, count, etc.)."
+            },
+            "resume:extractedMetric": {
+                "@type": "Text",
+                "description": "The metric value extracted from the bullet (e.g. '40%', '$2M revenue', '50+ engineers'). Null if no metric found.",
+                "nullable": true
+            },
+            "resume:actionVerb": {
+                "@type": "Text",
+                "description": "The leading action verb of the bullet (e.g. 'Led', 'Developed', 'Increased'). Useful for style analysis.",
+                "nullable": true
+            }
+        }
+    },
+    "resume:sourceLines": {
+        "@type": "resume:IntegerArray",
+        "description": "1-based line numbers from the raw text extraction that contributed to this entire block.",
+        "required": true
+    }
+}

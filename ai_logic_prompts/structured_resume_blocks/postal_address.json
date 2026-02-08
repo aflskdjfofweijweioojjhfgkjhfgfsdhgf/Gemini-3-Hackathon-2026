@@ -1,0 +1,39 @@
+{
+    "_version": "1.0.0",
+    "_description": "Postal address block — the candidate's physical address. Maps to Schema.org PostalAddress.",
+    "@context": {
+        "@vocab": "https://schema.org/",
+        "resume": "https://authenticate.careers/schema/"
+    },
+    "@type": "PostalAddress",
+    "streetAddress": {
+        "@type": "Text",
+        "description": "Street number and name. Often omitted on resumes for privacy.",
+        "nullable": true
+    },
+    "addressLocality": {
+        "@type": "Text",
+        "description": "City or town name.",
+        "required": true
+    },
+    "addressRegion": {
+        "@type": "Text",
+        "description": "State, province, or region.",
+        "nullable": true
+    },
+    "postalCode": {
+        "@type": "Text",
+        "description": "ZIP or postal code.",
+        "nullable": true
+    },
+    "addressCountry": {
+        "@type": "Text",
+        "description": "Country name or ISO 3166-1 alpha-2 code.",
+        "nullable": true
+    },
+    "resume:sourceLines": {
+        "@type": "resume:IntegerArray",
+        "description": "1-based line numbers from the raw text extraction that contributed to this block.",
+        "required": true
+    }
+}

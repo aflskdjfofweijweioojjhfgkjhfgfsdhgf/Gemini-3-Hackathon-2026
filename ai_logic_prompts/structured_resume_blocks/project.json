@@ -1,0 +1,98 @@
+{
+    "_version": "1.0.0",
+    "_description": "Project block — a personal, academic, or open-source project. Common on tech resumes and early-career resumes. Maps to Schema.org CreativeWork with resume extensions for bullet metadata.",
+    "@context": {
+        "@vocab": "https://schema.org/",
+        "resume": "https://authenticate.careers/schema/"
+    },
+    "@type": "CreativeWork",
+    "additionalType": "resume:Project",
+    "name": {
+        "@type": "Text",
+        "description": "Project name or title.",
+        "required": true
+    },
+    "description": {
+        "@type": "Text",
+        "description": "Brief description of the project's purpose and scope.",
+        "nullable": true
+    },
+    "url": {
+        "@type": "URL",
+        "description": "URL to the project (GitHub repo, live demo, portfolio page).",
+        "nullable": true
+    },
+    "startDate": {
+        "@type": "Date",
+        "description": "When the project was started.",
+        "nullable": true
+    },
+    "endDate": {
+        "@type": "Date",
+        "description": "When the project was completed. Null means ongoing.",
+        "nullable": true
+    },
+    "resume:projectType": {
+        "@type": "Text",
+        "description": "What kind of project this is.",
+        "nullable": true,
+        "enum": [
+            "personal",
+            "academic",
+            "open_source",
+            "freelance",
+            "hackathon",
+            "research",
+            "other"
+        ]
+    },
+    "resume:role": {
+        "@type": "Text",
+        "description": "The candidate's role in the project (e.g. 'Lead Developer', 'Contributor').",
+        "nullable": true
+    },
+    "keywords": {
+        "@type": "resume:TextArray",
+        "description": "Technologies, frameworks, and tools used.",
+        "default": []
+    },
+    "resume:bulletMeta": {
+        "@type": "resume:BulletMetaArray",
+        "description": "Per-bullet metadata — same structure as work_experience.bulletMeta.",
+        "items": {
+            "resume:lineNumber": {
+                "@type": "Integer"
+            },
+            "resume:text": {
+                "@type": "Text"
+            },
+            "resume:bulletType": {
+                "@type": "Text",
+                "enum": [
+                    "responsibility",
+                    "achievement",
+                    "metric",
+                    "context",
+                    "leadership",
+                    "collaboration"
+                ]
+            },
+            "resume:hasQuantifiedMetric": {
+                "@type": "Boolean"
+            },
+            "resume:extractedMetric": {
+                "@type": "Text",
+                "nullable": true
+            },
+            "resume:actionVerb": {
+                "@type": "Text",
+                "nullable": true
+            }
+        }
+    },
+    "resume:sourceLines": {
+        "@type": "resume:IntegerArray",
+        "description": "1-based line numbers from the raw text extraction that contributed to this block.",
+        "required": true
+    }
+}

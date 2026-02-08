@@ -1,0 +1,63 @@
+{
+    "_version": "1.0.0",
+    "_description": "Skill block — a single skill entry with category and optional proficiency. Maps to Schema.org DefinedTerm.",
+    "@context": {
+        "@vocab": "https://schema.org/",
+        "resume": "https://authenticate.careers/schema/"
+    },
+    "@type": "DefinedTerm",
+    "name": {
+        "@type": "Text",
+        "description": "The skill name (e.g. 'Python', 'Project Management', 'Figma').",
+        "required": true
+    },
+    "termCode": {
+        "@type": "Text",
+        "description": "Category of skill.",
+        "required": true,
+        "enum": [
+            "technical",
+            "soft",
+            "language",
+            "tool",
+            "framework",
+            "methodology",
+            "domain",
+            "platform",
+            "database",
+            "cloud",
+            "other"
+        ]
+    },
+    "resume:proficiencyLevel": {
+        "@type": "Text",
+        "description": "Self-reported or inferred proficiency.",
+        "nullable": true,
+        "enum": [
+            "beginner",
+            "intermediate",
+            "advanced",
+            "expert"
+        ]
+    },
+    "resume:yearsOfExperience": {
+        "@type": "Number",
+        "description": "Years of experience with this skill, if stated.",
+        "nullable": true
+    },
+    "resume:lastUsed": {
+        "@type": "Date",
+        "description": "When the skill was last used professionally, if inferrable from work experience dates.",
+        "nullable": true
+    },
+    "resume:mentionedInRoles": {
+        "@type": "resume:IntegerArray",
+        "description": "Zero-based indices into the workExperience array where this skill appears in keywords. Enables cross-referencing skills to jobs.",
+        "nullable": true
+    },
+    "resume:sourceLines": {
+        "@type": "resume:IntegerArray",
+        "description": "1-based line numbers from the raw text extraction that contributed to this block.",
+        "required": true
+    }
+}

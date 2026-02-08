@@ -24,7 +24,7 @@ const LandingPage: React.FC = () => {
           {/* Background image — subtle texture behind hero text */}
           <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
             <img
-              src="/images/generative%20flower.png"
+              src="/images/generative-flower.png"
               alt=""
               className="absolute inset-0 w-full h-full object-cover opacity-[0.15] dark:opacity-[0.20] blur-sm scale-110"
             />

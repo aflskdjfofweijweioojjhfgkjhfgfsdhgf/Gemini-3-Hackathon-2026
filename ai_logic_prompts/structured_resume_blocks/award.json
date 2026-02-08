@@ -1,0 +1,40 @@
+{
+    "_version": "1.0.0",
+    "_description": "Award block — a single award, honor, or recognition. No direct Schema.org type exists, so this uses a custom type with standard property names.",
+    "@context": {
+        "@vocab": "https://schema.org/",
+        "resume": "https://authenticate.careers/schema/"
+    },
+    "@type": "resume:Award",
+    "name": {
+        "@type": "Text",
+        "description": "Name of the award or honor (e.g. 'Employee of the Year', 'Dean\\'s List', 'Best Paper Award').",
+        "required": true
+    },
+    "description": {
+        "@type": "Text",
+        "description": "Additional context about the award.",
+        "nullable": true
+    },
+    "resume:awardedBy": {
+        "@type": "Organization",
+        "description": "The organization that granted the award.",
+        "nullable": true,
+        "properties": {
+            "name": {
+                "@type": "Text",
+                "required": true
+            }
+        }
+    },
+    "resume:dateAwarded": {
+        "@type": "Date",
+        "description": "When the award was received. ISO 8601 partial date.",
+        "nullable": true
+    },
+    "resume:sourceLines": {
+        "@type": "resume:IntegerArray",
+        "description": "1-based line numbers from the raw text extraction that contributed to this block.",
+        "required": true
+    }
+}
