@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { APP_NAME, COMPANY_NAME } from '../constants';
+import { version } from '../package.json';
 
 /**
  * Global site footer with multi-column link grid and editorial aesthetic.
@@ -95,6 +96,9 @@ const Footer: React.FC = () => {
           </p>
           <p className="text-[11px] text-gray-300 dark:text-gray-600">
             Spruce Grove, AB
+          </p>
+          <p className="text-[11px] text-gray-300 dark:text-gray-600">
+            v{version}
           </p>
         </div>
       </div>
