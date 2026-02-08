@@ -50,12 +50,13 @@ const Footer: React.FC = () => {
                   {link.label}
                 </Link>
               ))}
-              <a
-                href="#"
-                className="termly-display-preferences hover:text-gray-900 dark:hover:text-white transition-colors"
+              <button
+                type="button"
+                onClick={() => (window as any).displayPreferenceModal?.()}
+                className="hover:text-gray-900 dark:hover:text-white transition-colors cursor-pointer"
               >
                 Consent Preferences
-              </a>
+              </button>
             </div>
           </nav>
         </div>
