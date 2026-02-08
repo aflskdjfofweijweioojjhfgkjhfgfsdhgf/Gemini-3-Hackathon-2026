@@ -70,32 +70,21 @@ if (!getApps().length) {
 // than to export undefined variables that crash React components later.
 
 // Initialize App Check BEFORE other services
+// Key source: Firebase Console → Authentication → Identity Platform
+const RECAPTCHA_SITE_KEY = '6LcUFWIsAAAAABannBC2lBKj6DXtsxwRC8lLPwUx';
+
 try {
   if (typeof window !== 'undefined') {
-    // Site key for App Check — must match the key registered in
-    // Firebase Console → App Check (the "authenticate.careers" key).
-    const reCaptchaSiteKey = '6LdwIWQsAAAAAI-HOpKU_sZi0j5WWy-3GT60E7B_';
-
     if (import.meta.env.DEV) {
-      // DEVELOPMENT: Use Debug Token (bypasses reCAPTCHA domain check)
-      // The token will be printed to console — add it to Firebase Console → App Check → Debug tokens
       // @ts-ignore
       self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
-
-      initializeAppCheck(app, {
-        provider: new ReCaptchaV3Provider(reCaptchaSiteKey),
-        isTokenAutoRefreshEnabled: true,
-      });
-      console.log('App Check: Initialized in DEBUG mode');
-
-    } else {
-      // PRODUCTION: reCAPTCHA v3 (matches App Check registration)
-      initializeAppCheck(app, {
-        provider: new ReCaptchaV3Provider(reCaptchaSiteKey),
-        isTokenAutoRefreshEnabled: true,
-      });
-      console.log('App Check: Initialized with reCAPTCHA v3');
     }
+
+    initializeAppCheck(app, {
+      provider: new ReCaptchaV3Provider(RECAPTCHA_SITE_KEY),
+      isTokenAutoRefreshEnabled: true,
+    });
+    console.log('App Check: Initialized with reCAPTCHA v3');
   }
 } catch (appCheckError) {
   console.warn('App Check init failed:', appCheckError);
