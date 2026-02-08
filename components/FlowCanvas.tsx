@@ -2,9 +2,13 @@ import {
     addEdge,
     Background,
     BackgroundVariant,
+    BaseEdge,
     type Connection,
     Controls,
     type Edge,
+    type EdgeProps,
+    EdgeToolbar,
+    getBezierPath,
     Handle,
     type Node,
     type NodeProps,
@@ -12,6 +16,8 @@ import {
     ReactFlow,
     ReactFlowProvider,
     useEdgesState,
+    useNodeConnections,
+    useNodesData,
     useNodesState,
     useReactFlow,
 } from '@xyflow/react';
@@ -33,10 +39,12 @@ import {
     Share2,
     User,
     Wrench,
+    X,
     Zap,
 } from 'lucide-react';
-import React, { useCallback, useLayoutEffect, useMemo, useState } from 'react';
+import React, { memo, useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import { FlowDoc, ResumeIndexEntry, ResumeNode as ResumeNodeType } from '../types';
+import DevTools from './Devtools';
 import ResumeCard from './ResumeCard';
 
 // ── Layout constants (node dimensions for ELK) ─────────────────
@@ -71,7 +79,15 @@ const ELK_OPTIONS: Record<string, string> = {
 
 /**
  * Runs ELK layout on a set of React Flow nodes and edges.
- * Returns a new array of nodes with computed positions and edges passed through.
+ *
+ * Nodes must carry `data.sourceHandles` and `data.targetHandles` arrays.
+ * Each handle `{ id }` is mapped to an ELK port with `EAST` or `WEST`
+ * side. ELK edges use port IDs (`sourceHandle`, `targetHandle`) instead
+ * of node IDs so the engine can reorder ports to minimise crossings.
+ *
+ * After layout, each node's handle arrays are updated with the
+ * `y` position computed by ELK, so components can position handles
+ * at the optimal vertical offset.
  */
 async function getLayoutedElements(
     nodes: Node[],
@@ -80,28 +96,85 @@ async function getLayoutedElements(
     const graph = {
         id: 'root',
         layoutOptions: ELK_OPTIONS,
-        children: nodes.map((node) => ({
-            ...node,
-            targetPosition: 'left',
-            sourcePosition: 'right',
-            width: (node.style?.width as number) ?? (node.width as number) ?? 150,
-            height: (node.style?.height as number) ?? (node.height as number) ?? 50,
-        })),
+        children: nodes.map((node) => {
+            /** Per-node ELK layout options for layer ordering. */
+            const nodeLayoutOptions: Record<string, string> = {
+                'org.eclipse.elk.portConstraints': 'FIXED_ORDER',
+            };
+            if (node.id === 'flow-root') {
+                nodeLayoutOptions['elk.layered.layerConstraint'] = 'FIRST';
+            } else if (node.id === 'structured-resume') {
+                nodeLayoutOptions['elk.layered.layerConstraint'] = 'LAST';
+            }
+
+            // Build ELK ports from the node's handle arrays
+            const targetHandles = (node.data?.targetHandles as HandleItem[] | undefined) ?? [];
+            const sourceHandles = (node.data?.sourceHandles as HandleItem[] | undefined) ?? [];
+
+            const ports = [
+                ...targetHandles.map((h) => ({
+                    id: h.id,
+                    properties: { 'port.side': 'WEST', 'port.index': String(targetHandles.indexOf(h)) },
+                })),
+                ...sourceHandles.map((h) => ({
+                    id: h.id,
+                    properties: { 'port.side': 'EAST', 'port.index': String(sourceHandles.indexOf(h)) },
+                })),
+            ];
+
+            return {
+                ...node,
+                targetPosition: 'left',
+                sourcePosition: 'right',
+                width: (node.style?.width as number) ?? (node.width as number) ?? 150,
+                height: (node.style?.height as number) ?? (node.height as number) ?? 50,
+                ports,
+                layoutOptions: nodeLayoutOptions,
+            };
+        }),
         edges: edges.map((e) => ({
             id: e.id,
-            sources: [e.source],
-            targets: [e.target],
+            sources: [e.sourceHandle ?? e.source],
+            targets: [e.targetHandle ?? e.target],
         })),
     };
 
     const layoutedGraph = await elk.layout(graph);
 
+    console.log('[ELK] Layout complete:', {
+        inputNodes: nodes.length,
+        inputEdges: edges.length,
+        outputNodes: layoutedGraph.children?.length ?? 0,
+        outputEdges: layoutedGraph.edges?.length ?? 0,
+    });
+
     return {
         nodes: (layoutedGraph.children ?? []).map((elkNode) => {
             const original = nodes.find((n) => n.id === elkNode.id)!;
+
+            // Map ELK port y-positions back to handle data
+            const portMap = new Map<string, number>();
+            (elkNode.ports ?? []).forEach((p: { id: string; x?: number; y?: number }) => {
+                portMap.set(p.id, p.y ?? 0);
+            });
+
+            const updatedTargetHandles = ((original.data?.targetHandles as HandleItem[] | undefined) ?? []).map((h) => ({
+                ...h,
+                y: portMap.get(h.id) ?? h.y,
+            }));
+            const updatedSourceHandles = ((original.data?.sourceHandles as HandleItem[] | undefined) ?? []).map((h) => ({
+                ...h,
+                y: portMap.get(h.id) ?? h.y,
+            }));
+
             return {
                 ...original,
                 position: { x: elkNode.x ?? 0, y: elkNode.y ?? 0 },
+                data: {
+                    ...original.data,
+                    targetHandles: updatedTargetHandles,
+                    sourceHandles: updatedSourceHandles,
+                },
             };
         }),
         edges,
@@ -226,11 +299,27 @@ export function getAvailableSections(nodes: ResumeNodeType[]): Set<string> {
     return available;
 }
 
+// ── Handle item type for dynamic port-based handles ─────────
+
+/**
+ * Describes a single React Flow handle that maps to an ELK port.
+ * `id` must be unique graph-wide and match the `sourceHandle` or
+ * `targetHandle` on the corresponding edge.
+ * After ELK layout, `y` is populated with the optimal vertical
+ * offset (in px, relative to the node) for edge-crossing minimisation.
+ */
+interface HandleItem {
+    id: string;
+    y?: number;
+}
+
 // ── Custom node data interfaces ─────────────────────────────
 
 interface FlowNodeData extends Record<string, unknown> {
     title: string;
     resumeCount: number;
+    sourceHandles: HandleItem[];
+    targetHandles: HandleItem[];
 }
 
 interface ResumeNodeData extends Record<string, unknown> {
@@ -239,6 +328,8 @@ interface ResumeNodeData extends Record<string, unknown> {
     expanded: boolean;
     childCount: number;
     resumeId: string;
+    sourceHandles: HandleItem[];
+    targetHandles: HandleItem[];
 }
 
 interface ResumeChildData extends Record<string, unknown> {
@@ -247,11 +338,15 @@ interface ResumeChildData extends Record<string, unknown> {
     childId: string;
     subItemCount: number;
     expanded: boolean;
+    sourceHandles: HandleItem[];
+    targetHandles: HandleItem[];
 }
 
 interface ResumeGrandchildData extends Record<string, unknown> {
     label: string;
     sectionKey: string;
+    sourceHandles: HandleItem[];
+    targetHandles: HandleItem[];
 }
 
 interface SectionGroupData extends Record<string, unknown> {
@@ -259,15 +354,21 @@ interface SectionGroupData extends Record<string, unknown> {
     iconKey: string;
     colorBg: string;
     colorText: string;
+    sourceHandles: HandleItem[];
+    targetHandles: HandleItem[];
 }
 
 interface SectionPlaceholderData extends Record<string, unknown> {
     label: string;
+    sourceHandles: HandleItem[];
+    targetHandles: HandleItem[];
 }
 
 interface StructuredResumeData extends Record<string, unknown> {
     sectionCount: number;
     activeFilters: string[];
+    sourceHandles: HandleItem[];
+    targetHandles: HandleItem[];
 }
 
 // ── FlowRootNode ────────────────────────────────────────────
@@ -286,11 +387,16 @@ const FlowRootNode: React.FC<NodeProps<Node<FlowNodeData>>> = ({ data }) => (
         <p className="text-xs text-indigo-600 dark:text-indigo-400 font-medium">
             {data.resumeCount} resume{data.resumeCount !== 1 ? 's' : ''}
         </p>
-        <Handle
-            type="source"
-            position={Position.Right}
-            className="!w-3 !h-3 !bg-indigo-500 !border-2 !border-indigo-300 dark:!border-indigo-600"
-        />
+        {(data.sourceHandles ?? []).map((h) => (
+            <Handle
+                key={h.id}
+                id={h.id}
+                type="source"
+                position={Position.Right}
+                className="!w-3 !h-3 !bg-indigo-500 !border-2 !border-indigo-300 dark:!border-indigo-600"
+                style={h.y != null ? { top: h.y } : undefined}
+            />
+        ))}
     </div>
 );
 
@@ -298,16 +404,26 @@ const FlowRootNode: React.FC<NodeProps<Node<FlowNodeData>>> = ({ data }) => (
 
 const ResumeCardNode: React.FC<NodeProps<Node<ResumeNodeData>>> = ({ data }) => (
     <div style={{ width: RESUME_NODE_W }} className="relative">
-        <Handle
-            type="target"
-            position={Position.Left}
-            className="!w-3 !h-3 !bg-gray-400 !border-2 !border-gray-300 dark:!border-gray-600"
-        />
-        <Handle
-            type="source"
-            position={Position.Right}
-            className="!w-3 !h-3 !bg-gray-400 !border-2 !border-gray-300 dark:!border-gray-600"
-        />
+        {(data.targetHandles ?? []).map((h) => (
+            <Handle
+                key={h.id}
+                id={h.id}
+                type="target"
+                position={Position.Left}
+                className="!w-3 !h-3 !bg-gray-400 !border-2 !border-gray-300 dark:!border-gray-600"
+                style={h.y != null ? { top: h.y } : undefined}
+            />
+        ))}
+        {(data.sourceHandles ?? []).map((h) => (
+            <Handle
+                key={h.id}
+                id={h.id}
+                type="source"
+                position={Position.Right}
+                className="!w-3 !h-3 !bg-gray-400 !border-2 !border-gray-300 dark:!border-gray-600"
+                style={h.y != null ? { top: h.y } : undefined}
+            />
+        ))}
         <ResumeCard resume={data.resume} uid={data.uid} />
         {/* Expand/collapse toggle — only if there are children to show */}
         {data.childCount > 0 && (
@@ -346,11 +462,16 @@ const ResumeChildNode: React.FC<NodeProps<Node<ResumeChildData>>> = ({ data }) =
         <div className="flex items-center gap-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-1.5 shadow-sm cursor-pointer"
             style={{ width: CHILD_NODE_W, maxWidth: CHILD_NODE_W }}
         >
-            <Handle
-                type="target"
-                position={Position.Left}
-                className="!w-2.5 !h-2.5 !bg-gray-300 dark:!bg-gray-600 !border-2 !border-gray-200 dark:!border-gray-700"
-            />
+            {(data.targetHandles ?? []).map((h) => (
+                <Handle
+                    key={h.id}
+                    id={h.id}
+                    type="target"
+                    position={Position.Left}
+                    className="!w-2.5 !h-2.5 !bg-gray-300 dark:!bg-gray-600 !border-2 !border-gray-200 dark:!border-gray-700"
+                    style={h.y != null ? { top: h.y } : undefined}
+                />
+            ))}
             <Icon className={`h-3.5 w-3.5 shrink-0 ${colorCls}`} />
             <span className="text-xs text-gray-700 dark:text-gray-300 truncate flex-1">
                 {data.label}
@@ -362,11 +483,16 @@ const ResumeChildNode: React.FC<NodeProps<Node<ResumeChildData>>> = ({ data }) =
                     {data.subItemCount}
                 </span>
             )}
-            <Handle
-                type="source"
-                position={Position.Right}
-                className="!w-2.5 !h-2.5 !bg-gray-300 dark:!bg-gray-600 !border-2 !border-gray-200 dark:!border-gray-700"
-            />
+            {(data.sourceHandles ?? []).map((h) => (
+                <Handle
+                    key={h.id}
+                    id={h.id}
+                    type="source"
+                    position={Position.Right}
+                    className="!w-2.5 !h-2.5 !bg-gray-300 dark:!bg-gray-600 !border-2 !border-gray-200 dark:!border-gray-700"
+                    style={h.y != null ? { top: h.y } : undefined}
+                />
+            ))}
         </div>
     );
 };
@@ -383,38 +509,75 @@ const ResumeGrandchildNode: React.FC<NodeProps<Node<ResumeGrandchildData>>> = ({
         <div className="flex items-center gap-2 rounded-md border border-gray-100 dark:border-gray-700/60 bg-gray-50 dark:bg-gray-800/80 px-2.5 py-1 shadow-xs"
             style={{ width: GRANDCHILD_NODE_W, maxWidth: GRANDCHILD_NODE_W }}
         >
-            <Handle
-                type="target"
-                position={Position.Left}
-                className="!w-2 !h-2 !bg-gray-200 dark:!bg-gray-700 !border-2 !border-gray-100 dark:!border-gray-700"
-            />
+            {(data.targetHandles ?? []).map((h) => (
+                <Handle
+                    key={h.id}
+                    id={h.id}
+                    type="target"
+                    position={Position.Left}
+                    className="!w-2 !h-2 !bg-gray-200 dark:!bg-gray-700 !border-2 !border-gray-100 dark:!border-gray-700"
+                    style={h.y != null ? { top: h.y } : undefined}
+                />
+            ))}
             <span className={`text-[10px] shrink-0 ${colorCls}`}>•</span>
             <span className="text-[11px] text-gray-600 dark:text-gray-400 truncate flex-1">
                 {data.label}
             </span>
-            <Handle
-                type="source"
-                position={Position.Right}
-                className="!w-2 !h-2 !bg-gray-200 dark:!bg-gray-700 !border-2 !border-gray-100 dark:!border-gray-700"
-            />
+            {(data.sourceHandles ?? []).map((h) => (
+                <Handle
+                    key={h.id}
+                    id={h.id}
+                    type="source"
+                    position={Position.Right}
+                    className="!w-2 !h-2 !bg-gray-200 dark:!bg-gray-700 !border-2 !border-gray-100 dark:!border-gray-700"
+                    style={h.y != null ? { top: h.y } : undefined}
+                />
+            ))}
         </div>
     );
 };
 
 // ── SectionGroupNode (subflow parent) ───────────────────────
 
+/**
+ * Section group node that computes its display from incoming connections.
+ *
+ * Uses `useNodeConnections` to discover which nodes are wired into this
+ * group's target handle, then `useNodesData` to read each source node's
+ * label. The list of labels is rendered inside the group box so users
+ * can see exactly which resume items feed into this section.
+ */
 const SectionGroupNode: React.FC<NodeProps<Node<SectionGroupData>>> = ({ data }) => {
     const Icon = ICON_MAP[data.iconKey] ?? FileText;
+
+    // Get all incoming connections to this node's target handle
+    const connections = useNodeConnections({ handleType: 'target' });
+
+    // Get data for every connected source node
+    const sourceIds = connections.map((c) => c.source);
+    const sourcesData = useNodesData(sourceIds);
+
+    // Extract labels from connected nodes
+    const incomingLabels = (sourcesData ?? [])
+        .filter(Boolean)
+        .map((n) => (n.data as Record<string, unknown>)?.label as string)
+        .filter(Boolean);
+
     return (
         <div
             className="rounded-xl border-2 border-dashed border-gray-300 dark:border-gray-600 bg-white/60 dark:bg-gray-800/40 backdrop-blur-sm relative"
-            style={{ width: SECTION_GROUP_W, height: SECTION_GROUP_H }}
+            style={{ width: SECTION_GROUP_W, minHeight: SECTION_GROUP_H }}
         >
-            <Handle
-                type="target"
-                position={Position.Left}
-                className="!w-2.5 !h-2.5 !bg-gray-300 dark:!bg-gray-600 !border-2 !border-gray-200 dark:!border-gray-700"
-            />
+            {(data.targetHandles ?? []).map((h) => (
+                <Handle
+                    key={h.id}
+                    id={h.id}
+                    type="target"
+                    position={Position.Left}
+                    className="!w-2.5 !h-2.5 !bg-gray-300 dark:!bg-gray-600 !border-2 !border-gray-200 dark:!border-gray-700"
+                    style={h.y != null ? { top: h.y } : undefined}
+                />
+            ))}
             <div className="absolute -top-3 left-3 flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
                 <div className={`flex h-4 w-4 items-center justify-center rounded ${data.colorBg}`}>
                     <Icon className={`h-2.5 w-2.5 ${data.colorText}`} />
@@ -422,12 +585,35 @@ const SectionGroupNode: React.FC<NodeProps<Node<SectionGroupData>>> = ({ data })
                 <span className="text-[10px] font-semibold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
                     {data.label}
                 </span>
+                {incomingLabels.length > 0 && (
+                    <span className="text-[9px] font-medium text-gray-400 dark:text-gray-500 ml-1">
+                        ({incomingLabels.length})
+                    </span>
+                )}
             </div>
-            <Handle
-                type="source"
-                position={Position.Right}
-                className="!w-2.5 !h-2.5 !bg-gray-300 dark:!bg-gray-600 !border-2 !border-gray-200 dark:!border-gray-700"
-            />
+            {incomingLabels.length > 0 && (
+                <div className="pt-4 px-3 pb-2 flex flex-col gap-1">
+                    {incomingLabels.map((label, i) => (
+                        <div
+                            key={i}
+                            className="text-[10px] text-gray-500 dark:text-gray-400 truncate flex items-center gap-1"
+                        >
+                            <span className={`inline-block w-1.5 h-1.5 rounded-full ${data.colorBg}`} />
+                            {label}
+                        </div>
+                    ))}
+                </div>
+            )}
+            {(data.sourceHandles ?? []).map((h) => (
+                <Handle
+                    key={h.id}
+                    id={h.id}
+                    type="source"
+                    position={Position.Right}
+                    className="!w-2.5 !h-2.5 !bg-gray-300 dark:!bg-gray-600 !border-2 !border-gray-200 dark:!border-gray-700"
+                    style={h.y != null ? { top: h.y } : undefined}
+                />
+            ))}
         </div>
     );
 };
@@ -438,39 +624,48 @@ const SectionPlaceholderNode: React.FC<NodeProps<Node<SectionPlaceholderData>>> 
     <div className="flex items-center gap-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 px-3 py-2 shadow-sm"
         style={{ width: SECTION_GROUP_W - SECTION_CHILD_PAD * 2 }}
     >
-        <Handle
-            type="target"
-            position={Position.Left}
-            className="!w-2.5 !h-2.5 !bg-gray-300 dark:!bg-gray-600 !border-2 !border-gray-200 dark:!border-gray-700"
-        />
+        {(data.targetHandles ?? []).map((h) => (
+            <Handle
+                key={h.id}
+                id={h.id}
+                type="target"
+                position={Position.Left}
+                className="!w-2.5 !h-2.5 !bg-gray-300 dark:!bg-gray-600 !border-2 !border-gray-200 dark:!border-gray-700"
+                style={h.y != null ? { top: h.y } : undefined}
+            />
+        ))}
         <Globe className="h-3.5 w-3.5 text-gray-400 shrink-0" />
         <span className="text-xs text-gray-400 dark:text-gray-500 italic truncate">
             {data.label}
         </span>
-        <Handle
-            type="source"
-            position={Position.Right}
-            className="!w-2.5 !h-2.5 !bg-gray-300 dark:!bg-gray-600 !border-2 !border-gray-200 dark:!border-gray-700"
-        />
+        {(data.sourceHandles ?? []).map((h) => (
+            <Handle
+                key={h.id}
+                id={h.id}
+                type="source"
+                position={Position.Right}
+                className="!w-2.5 !h-2.5 !bg-gray-300 dark:!bg-gray-600 !border-2 !border-gray-200 dark:!border-gray-700"
+                style={h.y != null ? { top: h.y } : undefined}
+            />
+        ))}
     </div>
 );
 
 // ── StructuredResumeNode ────────────────────────────────────
 
 const StructuredResumeNode: React.FC<NodeProps<Node<StructuredResumeData>>> = ({ data }) => {
-    const visibleBlocks = SECTION_BLOCKS.filter(b => data.activeFilters.includes(b.key));
     return (
         <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-emerald-200 dark:border-emerald-700 bg-emerald-50/90 dark:bg-emerald-950/60 shadow-lg px-6 py-6 backdrop-blur-sm"
             style={{ width: 280 }}
         >
-            {visibleBlocks.map((block, i) => (
+            {(data.targetHandles ?? []).map((h) => (
                 <Handle
-                    key={block.key}
-                    id={`in-${block.key}`}
+                    key={h.id}
+                    id={h.id}
                     type="target"
                     position={Position.Left}
                     className="!w-2.5 !h-2.5 !bg-emerald-400 !border-2 !border-emerald-300 dark:!border-emerald-600"
-                    style={{ top: `${((i + 1) / (visibleBlocks.length + 1)) * 100}%` }}
+                    style={h.y != null ? { top: h.y } : undefined}
                 />
             ))}
             <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-emerald-100 dark:bg-emerald-800/60 text-emerald-600 dark:text-emerald-300">
@@ -495,6 +690,71 @@ const nodeTypes = {
     sectionGroup: SectionGroupNode,
     sectionPlaceholder: SectionPlaceholderNode,
     structuredResume: StructuredResumeNode,
+};
+
+// ── DeletableEdge (custom bezier edge with delete button) ───
+
+/**
+ * Custom bezier edge that renders a small delete button (×) at the edge
+ * midpoint. The button appears on hover/selection and removes the edge
+ * when clicked. Also supports deletion via the Delete/Backspace key
+ * when the edge is selected.
+ */
+const DeletableEdge = memo(function DeletableEdge(props: EdgeProps) {
+    const {
+        id,
+        sourceX,
+        sourceY,
+        targetX,
+        targetY,
+        sourcePosition,
+        targetPosition,
+        style,
+        selected,
+    } = props;
+
+    const { setEdges } = useReactFlow();
+
+    const [edgePath, labelX, labelY] = getBezierPath({
+        sourceX,
+        sourceY,
+        targetX,
+        targetY,
+        sourcePosition,
+        targetPosition,
+    });
+
+    const handleDelete = useCallback(
+        (event: React.MouseEvent) => {
+            event.stopPropagation();
+            setEdges((eds) => eds.filter((e) => e.id !== id));
+        },
+        [id, setEdges],
+    );
+
+    return (
+        <>
+            <BaseEdge id={id} path={edgePath} style={style} />
+            <EdgeToolbar
+                edgeId={id}
+                x={labelX}
+                y={labelY}
+                isVisible={selected ?? false}
+            >
+                <button
+                    onClick={handleDelete}
+                    className="flex items-center justify-center w-5 h-5 rounded-full bg-red-500 hover:bg-red-600 text-white shadow-md transition-colors cursor-pointer"
+                    title="Delete edge"
+                >
+                    <X className="w-3 h-3" />
+                </button>
+            </EdgeToolbar>
+        </>
+    );
+});
+
+const edgeTypes = {
+    deletable: DeletableEdge,
 };
 
 // ── Props ───────────────────────────────────────────────────
@@ -570,112 +830,20 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
         const activeFilterArr = Array.from(activeFilters);
         const filteredBlocks = SECTION_BLOCKS.filter(b => activeFilters.has(b.key));
 
-        // ── Flow root ───────────────────────────────────────
+        // ── Layer 0: Flow root ──────────────────────────────
         allNodes.push({
             id: 'flow-root',
             type: 'flowRoot',
             position: { x: 0, y: 0 },
             data: { title: flow.title, resumeCount: resumes.length },
-            draggable: false,
-            selectable: false,
+            draggable: true,
+            selectable: true,
             width: FLOW_NODE_W,
             height: FLOW_NODE_H,
         });
 
-        // ── Resume cards ────────────────────────────────────
-        resumes.forEach((r) => {
-            const isExpanded = expandedResumes.has(r.id);
-            const children = childrenByResume.get(r.id) ?? [];
-            const filteredChildren = children.filter(c => activeFilters.has(c.sectionKey));
-            const resumeNodeId = `resume-${r.id}`;
-
-            allNodes.push({
-                id: resumeNodeId,
-                type: 'resumeCard',
-                position: { x: 0, y: 0 },
-                data: {
-                    resume: r,
-                    uid,
-                    expanded: isExpanded,
-                    childCount: filteredChildren.length,
-                    resumeId: r.id,
-                },
-                draggable: false,
-                selectable: false,
-                width: RESUME_NODE_W,
-                height: RESUME_NODE_H,
-            });
-
-            // Flow root → resume card edge
-            allEdges.push({
-                id: `edge-flow-${r.id}`,
-                source: 'flow-root',
-                target: resumeNodeId,
-                type: 'smoothstep',
-                animated: true,
-                style: { stroke: '#818cf8', strokeWidth: 2 },
-            });
-
-            // ── Children (always visible) ────────────────────
-            filteredChildren.forEach((child) => {
-                const isChildExpanded = expandedChildren.has(child.id) && child.subItems.length > 0;
-
-                allNodes.push({
-                    id: child.id,
-                    type: 'resumeChild',
-                    position: { x: 0, y: 0 },
-                    data: {
-                        label: child.label,
-                        sectionKey: child.sectionKey,
-                        childId: child.id,
-                        subItemCount: child.subItems.length,
-                        expanded: isChildExpanded,
-                    },
-                    draggable: false,
-                    selectable: false,
-                    width: CHILD_NODE_W,
-                    height: CHILD_NODE_H,
-                });
-
-                // Resume card → child edge
-                allEdges.push({
-                    id: `edge-rc-${child.id}`,
-                    source: resumeNodeId,
-                    target: child.id,
-                    type: 'smoothstep',
-                    animated: true,
-                    style: { stroke: '#a78bfa', strokeWidth: 1.5 },
-                });
-
-                // Expanded level-2 grandchildren (shown on child click)
-                if (isChildExpanded) {
-                    child.subItems.forEach((sub, si) => {
-                        const gcId = `${child.id}-sub-${si}`;
-                        allNodes.push({
-                            id: gcId,
-                            type: 'resumeGrandchild',
-                            position: { x: 0, y: 0 },
-                            data: { label: sub, sectionKey: child.sectionKey },
-                            draggable: false,
-                            selectable: false,
-                            width: GRANDCHILD_NODE_W,
-                            height: GRANDCHILD_NODE_H,
-                        });
-
-                        // Child → grandchild edge
-                        allEdges.push({
-                            id: `edge-gc-${gcId}`,
-                            source: child.id,
-                            target: gcId,
-                            type: 'smoothstep',
-                            style: { stroke: '#c4b5fd', strokeWidth: 1 },
-                        });
-                    });
-                }
-            });
-        });
-
-        // ── Section block groups (filtered) ─────────────────
+        // ── Layer 3: Section block groups (singleton per key) ──
+        // Created before resume iteration so edges can reference them.
         filteredBlocks.forEach((block) => {
             const groupId = `section-group-${block.key}`;
 
@@ -689,35 +857,202 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
                     colorBg: block.color.bg,
                     colorText: block.color.text,
                 },
-                draggable: false,
-                selectable: false,
+                draggable: true,
+                selectable: true,
                 width: SECTION_GROUP_W,
                 height: SECTION_GROUP_H,
                 style: { width: SECTION_GROUP_W, height: SECTION_GROUP_H },
             });
 
-            // Section → structured resume edge
+            // Section group → structured resume edge
             allEdges.push({
                 id: `edge-sec-${block.key}`,
                 source: groupId,
                 target: 'structured-resume',
                 targetHandle: `in-${block.key}`,
-                type: 'smoothstep',
-                animated: true,
+                type: 'deletable',
+
                 style: { stroke: '#6ee7b7', strokeWidth: 1.5 },
             });
         });
 
-        // ── Structured Resume output node ───────────────────
+        // ── Layer 1–2: Resume cards + conditional children ──
+        resumes.forEach((r) => {
+            const isExpanded = expandedResumes.has(r.id);
+            const children = childrenByResume.get(r.id) ?? [];
+            const filteredChildren = children.filter(c => activeFilters.has(c.sectionKey));
+            const resumeNodeId = `resume-${r.id}`;
+
+            // Layer 1: Resume card
+            allNodes.push({
+                id: resumeNodeId,
+                type: 'resumeCard',
+                position: { x: 0, y: 0 },
+                data: {
+                    resume: r,
+                    uid,
+                    expanded: isExpanded,
+                    childCount: filteredChildren.length,
+                    resumeId: r.id,
+                },
+                draggable: true,
+                selectable: true,
+                width: RESUME_NODE_W,
+                height: RESUME_NODE_H,
+            });
+
+            // Flow root → resume card edge
+            allEdges.push({
+                id: `edge-flow-${r.id}`,
+                source: 'flow-root',
+                target: resumeNodeId,
+                type: 'default',
+
+                style: { stroke: '#818cf8', strokeWidth: 2 },
+            });
+
+            if (!isExpanded) {
+                // ── SCENARIO 1: Collapsed — resume → section groups ──
+                // Direct edges from the resume card to each matching section group.
+                const sectionKeysInResume = new Set(filteredChildren.map(c => c.sectionKey));
+                sectionKeysInResume.forEach((sectionKey) => {
+                    allEdges.push({
+                        id: `edge-resume-sec-${r.id}-${sectionKey}`,
+                        source: resumeNodeId,
+                        target: `section-group-${sectionKey}`,
+                        type: 'deletable',
+
+                        style: { stroke: '#a78bfa', strokeWidth: 1.5 },
+                    });
+                });
+            } else {
+                // ── SCENARIO 2: Expanded — resume → children → section groups ──
+                filteredChildren.forEach((child) => {
+                    const isChildExpanded = expandedChildren.has(child.id) && child.subItems.length > 0;
+
+                    // Layer 2: Child node
+                    allNodes.push({
+                        id: child.id,
+                        type: 'resumeChild',
+                        position: { x: 0, y: 0 },
+                        data: {
+                            label: child.label,
+                            sectionKey: child.sectionKey,
+                            childId: child.id,
+                            subItemCount: child.subItems.length,
+                            expanded: isChildExpanded,
+                        },
+                        draggable: true,
+                        selectable: true,
+                        width: CHILD_NODE_W,
+                        height: CHILD_NODE_H,
+                    });
+
+                    // Resume card → child edge
+                    allEdges.push({
+                        id: `edge-rc-${child.id}`,
+                        source: resumeNodeId,
+                        target: child.id,
+                        type: 'default',
+
+                        style: { stroke: '#a78bfa', strokeWidth: 1.5 },
+                    });
+
+                    // Child → section group edge (detailed connection)
+                    allEdges.push({
+                        id: `edge-child-sec-${child.id}`,
+                        source: child.id,
+                        target: `section-group-${child.sectionKey}`,
+                        type: 'deletable',
+
+                        style: { stroke: '#c4b5fd', strokeWidth: 1.5 },
+                    });
+
+                    // Expanded level-2 grandchildren (shown on child click)
+                    if (isChildExpanded) {
+                        child.subItems.forEach((sub, si) => {
+                            const gcId = `${child.id}-sub-${si}`;
+                            allNodes.push({
+                                id: gcId,
+                                type: 'resumeGrandchild',
+                                position: { x: 0, y: 0 },
+                                data: { label: sub, sectionKey: child.sectionKey },
+                                draggable: true,
+                                selectable: true,
+                                width: GRANDCHILD_NODE_W,
+                                height: GRANDCHILD_NODE_H,
+                            });
+
+                            // Child → grandchild edge
+                            allEdges.push({
+                                id: `edge-gc-${gcId}`,
+                                source: child.id,
+                                target: gcId,
+                                type: 'default',
+                                style: { stroke: '#c4b5fd', strokeWidth: 1 },
+                            });
+                        });
+                    }
+                });
+            }
+        });
+
+        // ── Layer 4: Structured Resume output node ──────────
         allNodes.push({
             id: 'structured-resume',
             type: 'structuredResume',
             position: { x: 0, y: 0 },
             data: { sectionCount: filteredBlocks.length, activeFilters: activeFilterArr },
-            draggable: false,
-            selectable: false,
+            draggable: true,
+            selectable: true,
             width: STRUCTURED_RESUME_W,
             height: STRUCTURED_RESUME_H,
+        });
+
+        // ── Post-process: assign handle IDs to edges & compute handle arrays ──
+        // For each edge, ensure a unique sourceHandle and targetHandle ID exists.
+        allEdges.forEach((e) => {
+            if (!e.sourceHandle) e.sourceHandle = `sh-${e.id}`;
+            if (!e.targetHandle) e.targetHandle = `th-${e.id}`;
+        });
+
+        // Collect source and target handle IDs per node from edge definitions.
+        const sourceHandleMap = new Map<string, HandleItem[]>();
+        const targetHandleMap = new Map<string, HandleItem[]>();
+
+        allEdges.forEach((e) => {
+            if (e.sourceHandle) {
+                const list = sourceHandleMap.get(e.source) ?? [];
+                if (!list.some(h => h.id === e.sourceHandle)) {
+                    list.push({ id: e.sourceHandle });
+                }
+                sourceHandleMap.set(e.source, list);
+            }
+            if (e.targetHandle) {
+                const list = targetHandleMap.get(e.target) ?? [];
+                if (!list.some(h => h.id === e.targetHandle)) {
+                    list.push({ id: e.targetHandle });
+                }
+                targetHandleMap.set(e.target, list);
+            }
+        });
+
+        // Attach computed handle arrays to each node's data.
+        allNodes.forEach((n) => {
+            n.data = {
+                ...n.data,
+                sourceHandles: sourceHandleMap.get(n.id) ?? [],
+                targetHandles: targetHandleMap.get(n.id) ?? [],
+            };
+        });
+
+        console.log('[FlowCanvas] Graph built:', {
+            nodes: allNodes.length,
+            edges: allEdges.length,
+            expandedResumes: Array.from(expandedResumes),
+            resumeToSectionEdges: allEdges.filter(e => e.id.startsWith('edge-resume-sec-')).length,
+            childToSectionEdges: allEdges.filter(e => e.id.startsWith('edge-child-sec-')).length,
+            resumeChildEdges: allEdges.filter(e => e.id.startsWith('edge-rc-')).length,
         });
 
         return { initialNodes: allNodes, initialEdges: allEdges };
@@ -762,7 +1097,7 @@ const LayoutFlow: React.FC<{
     const onConnect = useCallback(
         (connection: Connection) => {
             setEdges((eds) => addEdge(
-                { ...connection, type: 'smoothstep', animated: true },
+                { ...connection, type: 'deletable' },
                 eds,
             ));
         },
@@ -790,13 +1125,15 @@ const LayoutFlow: React.FC<{
                 nodes={nodes}
                 edges={edges}
                 nodeTypes={nodeTypes}
+                edgeTypes={edgeTypes}
                 onNodesChange={onNodesChange}
                 onEdgesChange={onEdgesChange}
                 onConnect={onConnect}
                 onNodeClick={handleNodeClick}
                 nodesDraggable={false}
                 nodesConnectable
-                elementsSelectable={false}
+                elementsSelectable
+                deleteKeyCode={['Backspace', 'Delete']}
                 panOnScroll
                 fitView
                 fitViewOptions={{ padding: 0.15 }}
@@ -814,6 +1151,7 @@ const LayoutFlow: React.FC<{
                     className="!bg-white dark:!bg-gray-800 !border-gray-200 dark:!border-gray-700 !shadow-lg !rounded-xl"
                     fitViewOptions={{ padding: 0.15 }}
                 />
+                <DevTools />
             </ReactFlow>
         </div>
     );
