@@ -9,6 +9,7 @@ import {
     Position,
     ReactFlow,
     ReactFlowProvider,
+    useReactFlow,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import {
@@ -29,7 +30,7 @@ import {
     Wrench,
     Zap,
 } from 'lucide-react';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlowDoc, ResumeIndexEntry, ResumeNode as ResumeNodeType } from '../types';
 import ResumeCard from './ResumeCard';
 
@@ -653,33 +654,61 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
 
     return (
         <ReactFlowProvider>
-            <div className="w-full h-full">
-                <ReactFlow
-                    nodes={nodes}
-                    edges={edges}
-                    nodeTypes={nodeTypes}
-                    nodesDraggable={false}
-                    nodesConnectable={false}
-                    elementsSelectable={false}
-                    onNodeClick={handleNodeClick}
-                    panOnScroll
-                    fitView
-                    fitViewOptions={{ padding: 0.2 }}
-                    proOptions={{ hideAttribution: true }}
-                >
-                    <Background
-                        variant={BackgroundVariant.Dots}
-                        gap={20}
-                        size={1}
-                        className="!bg-gray-50 dark:!bg-gray-900"
-                    />
-                    <Controls
-                        showInteractive={false}
-                        className="!bg-white dark:!bg-gray-800 !border-gray-200 dark:!border-gray-700 !shadow-lg !rounded-xl"
-                    />
-                </ReactFlow>
-            </div>
+            <FlowCanvasInner
+                nodes={nodes}
+                edges={edges}
+                nodeTypes={nodeTypes}
+                handleNodeClick={handleNodeClick}
+            />
         </ReactFlowProvider>
+    );
+};
+
+/** Inner component so we can use `useReactFlow()` inside the provider. */
+const FlowCanvasInner: React.FC<{
+    nodes: Node[];
+    edges: Edge[];
+    nodeTypes: Record<string, React.ComponentType<NodeProps<Node>>>;
+    handleNodeClick: (_event: React.MouseEvent, node: Node) => void;
+}> = ({ nodes, edges, nodeTypes, handleNodeClick }) => {
+    const { fitView } = useReactFlow();
+
+    /** Re-fit the viewport whenever the node set changes (expand / collapse). */
+    useEffect(() => {
+        // Small delay lets React Flow measure new nodes before fitting.
+        const id = setTimeout(() => fitView({ padding: 0.15, duration: 200 }), 50);
+        return () => clearTimeout(id);
+    }, [nodes.length, fitView]);
+
+    return (
+        <div className="w-full h-full">
+            <ReactFlow
+                nodes={nodes}
+                edges={edges}
+                nodeTypes={nodeTypes}
+                nodesDraggable={false}
+                nodesConnectable={false}
+                elementsSelectable={false}
+                onNodeClick={handleNodeClick}
+                panOnScroll
+                fitView
+                fitViewOptions={{ padding: 0.15 }}
+                minZoom={0.05}
+                proOptions={{ hideAttribution: true }}
+            >
+                <Background
+                    variant={BackgroundVariant.Dots}
+                    gap={20}
+                    size={1}
+                    className="!bg-gray-50 dark:!bg-gray-900"
+                />
+                <Controls
+                    showInteractive={false}
+                    className="!bg-white dark:!bg-gray-800 !border-gray-200 dark:!border-gray-700 !shadow-lg !rounded-xl"
+                    fitViewOptions={{ padding: 0.15 }}
+                />
+            </ReactFlow>
+        </div>
     );
 };
 
