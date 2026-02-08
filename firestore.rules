@@ -59,6 +59,24 @@ service cloud.firestore {
       allow delete: if false;
 
       // ────────────────────────────────────────────────────────
+      // Legal Consents (privacy policy, terms of service, etc.)
+      // ────────────────────────────────────────────────────────
+
+      match /legalConsents/{consentId} {
+        // Owner can read their own consent records
+        allow read: if isOwner(userId);
+
+        // Owner can create a new consent record
+        allow create: if isOwner(userId)
+          && isString(request.resource.data.documentType)
+          && isNumber(request.resource.data.acceptedAt);
+
+        // Consent records are immutable — no updates or deletes
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      // ────────────────────────────────────────────────────────
       // Resume Index (lightweight cards for list pages)
       // ────────────────────────────────────────────────────────
 
