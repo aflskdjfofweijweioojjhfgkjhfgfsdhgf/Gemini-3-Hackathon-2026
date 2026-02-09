@@ -211,7 +211,7 @@ const FlowProcessingPage: React.FC = () => {
             uid,
             sourceResumeIds: input.resumeIds,
             title: flowTitle,
-            jobPostingUrl: jobUrl,
+            jobPostingUrl: jobUrl ?? null,
             jobPostingRawText: rawText,
             jobPostingStructured: structured as unknown as Record<string, unknown>,
             jobPostingStatus: 'done',
@@ -231,7 +231,7 @@ const FlowProcessingPage: React.FC = () => {
         // Also persist the job posting title on the index entry
         await updateFlowJobPosting(uid, flowId, {
             jobPostingTitle: finalTitle,
-            jobPostingUrl: jobUrl,
+            jobPostingUrl: jobUrl ?? null,
         });
 
         setSteps(prev => {
