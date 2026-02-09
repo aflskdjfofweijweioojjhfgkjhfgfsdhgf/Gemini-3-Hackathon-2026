@@ -16,6 +16,7 @@ import {
     ResumeData,
     RubricResult
 } from '../types';
+import { assertCooldown, markCooldownUsed } from './geminiCooldown';
 
 /**
  * Builds the complete prompt with knob substitutions.
@@ -184,11 +185,13 @@ export async function analyzeResume(
     console.log(`Rubric: Analyzing resume as ${persona}`);
 
     try {
+        assertCooldown('analyzeResume');
         const result = await model.generateContent([
             { text: systemPrompt },
             { text: `\n\nAnalyze this resume and provide structured feedback:\n\n${resumeText}` }
         ]);
 
+        markCooldownUsed('analyzeResume');
         const responseText = result.response.text();
         const parsed = JSON.parse(responseText);
 

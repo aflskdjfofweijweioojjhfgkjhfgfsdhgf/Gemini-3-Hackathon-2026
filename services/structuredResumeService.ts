@@ -2,6 +2,7 @@ import { getAI, getTemplateGenerativeModel, GoogleAIBackend } from 'firebase/ai'
 import { getApp } from 'firebase/app';
 import { Err, Ok, type Result } from '../result';
 import type { RawTextSnapshot } from '../types';
+import { assertCooldown, markCooldownUsed } from './geminiCooldown';
 
 /**
  * Response shape from the `structured-resume-parsing` server prompt template.
@@ -259,6 +260,7 @@ export async function parseStructuredResume(
         const ai = getAI(app, { backend: new GoogleAIBackend() });
         const model = getTemplateGenerativeModel(ai);
 
+        assertCooldown('parseStructuredResume');
         console.log(
             `[structuredResumeService] Parsing ${rawTextSnapshot.lineCount} lines into structured resume. ` +
             `contentType=${rawTextSnapshot.contentType ?? 'unknown'}, language=${rawTextSnapshot.language ?? 'unknown'}`
@@ -274,6 +276,7 @@ export async function parseStructuredResume(
             ...(rawTextSnapshot.language ? { language: rawTextSnapshot.language } : {}),
         });
 
+        markCooldownUsed('parseStructuredResume');
         let responseText = result.response.text();
         if (!responseText) {
             return Err(new Error('[structuredResumeService] Empty response from structured-resume-parsing template'));

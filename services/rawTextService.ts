@@ -2,6 +2,7 @@ import { getAI, getTemplateGenerativeModel, GoogleAIBackend } from 'firebase/ai'
 import { getApp } from 'firebase/app';
 import { Err, Ok, type Result } from '../result';
 import type { NumberedLine, RawTextSnapshot } from '../types';
+import { assertCooldown, markCooldownUsed } from './geminiCooldown';
 
 /**
  * Calls the `raw-text-extraction` server prompt template via Firebase AI Logic.
@@ -25,6 +26,7 @@ export async function extractRawText(
         const ai = getAI(app, { backend: new GoogleAIBackend() });
         const model = getTemplateGenerativeModel(ai);
 
+        assertCooldown('extractRawText');
         console.log(`[rawTextService] Extracting raw text. mimeType=${mimeType}, fileName=${fileName ?? '(none)'}`);
 
         // Call the server prompt template — streaming aggregates to final result
@@ -34,6 +36,7 @@ export async function extractRawText(
             ...(fileName ? { fileName } : {}),
         });
 
+        markCooldownUsed('extractRawText');
         const responseText = result.response.text();
         if (!responseText) {
             return Err(new Error('[rawTextService] Empty response from raw-text-extraction template'));

@@ -1,6 +1,7 @@
 import { getAI, getGenerativeModel, getTemplateGenerativeModel, GoogleAIBackend } from 'firebase/ai';
 import { getApp } from 'firebase/app';
 import { Err, Ok, type Result } from '../result';
+import { assertCooldown, markCooldownUsed } from './geminiCooldown';
 
 // ============================================================
 // Structured Job Posting Response — mirrors StructuredResumeResponse
@@ -305,6 +306,7 @@ export async function extractJobPosting(
             tools: [{ urlContext: {} } as any],
         });
 
+        assertCooldown('extractJobPosting');
         console.log(`[jobPostingService] Extracting job posting from URL: ${jobUrl}`);
 
         const result = await model.generateContent(
@@ -313,6 +315,7 @@ export async function extractJobPosting(
             `Job posting URL: ${jobUrl}`
         );
 
+        markCooldownUsed('extractJobPosting');
         let responseText = result.response.text();
         if (!responseText) {
             return Err(new Error('[jobPostingService] Empty response from job posting extraction'));
@@ -375,6 +378,7 @@ export async function parseStructuredJobPosting(
         const ai = getAI(app, { backend: new GoogleAIBackend() });
         const model = getTemplateGenerativeModel(ai);
 
+        assertCooldown('parseStructuredJobPosting');
         console.log(
             `[jobPostingService] Parsing job posting into structured blocks. ` +
             `${lineCount ?? '?'} lines, url=${jobUrl ?? '(none)'}`
@@ -386,6 +390,7 @@ export async function parseStructuredJobPosting(
             ...(lineCount != null ? { lineCount } : {}),
         });
 
+        markCooldownUsed('parseStructuredJobPosting');
         let responseText = result.response.text();
         if (!responseText) {
             return Err(new Error('[jobPostingService] Empty response from structured-job-post-parsing template'));

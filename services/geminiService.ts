@@ -2,6 +2,7 @@ import { getAI, getGenerativeModel, GoogleAIBackend, SchemaType } from "firebase
 import { getApp } from "firebase/app";
 import { v4 as uuidv4 } from 'uuid';
 import { ResumeData, ResumeSchema } from '../types';
+import { assertCooldown, markCooldownUsed } from './geminiCooldown';
 
 /**
  * Parses resume data (text or file) using Gemini via Firebase AI Logic.
@@ -68,6 +69,7 @@ export async function parseResume(input: string, mimeType: string = 'text/plain'
   });
 
   try {
+    assertCooldown('parseResume');
     console.log(`AI Parsing Document. Mime: ${mimeType}`);
 
     let contentPart;
@@ -86,6 +88,7 @@ export async function parseResume(input: string, mimeType: string = 'text/plain'
     `;
 
     const result = await model.generateContent([contentPart, { text: prompt }]);
+    markCooldownUsed('parseResume');
     const response = result.response;
     const jsonText = response.text();
 
