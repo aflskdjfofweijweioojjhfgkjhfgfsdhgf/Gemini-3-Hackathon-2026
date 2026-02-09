@@ -33,7 +33,12 @@ const Logo: React.FC<LogoProps> = ({ size = 'md', linkTo, showTagline = true }) 
             <span
                 className={`font-black text-gray-900 dark:text-white tracking-tight leading-none ${sizeClasses[size]}`}
             >
-                auth.careers
+                authenticate.careers
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+                <span className="rounded-full bg-indigo-100 dark:bg-indigo-900/50 px-2 py-0.5 text-[9px] font-bold uppercase tracking-widest text-indigo-600 dark:text-indigo-300 mt-0.5">
+                    Beta
+                </span>
             </span>
             {showTagline && size !== 'sm' && (
                 <span
