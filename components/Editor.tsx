@@ -290,10 +290,8 @@ const Editor: React.FC = () => {
               <button
                 onClick={handleSave}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${saveFlash
-                    ? 'bg-emerald-600 dark:bg-emerald-500 text-white dark:text-white'
-                    : hasUnsavedChanges
-                      ? 'bg-gray-900 dark:bg-white text-white dark:text-gray-900 hover:bg-gray-800 dark:hover:bg-gray-100'
-                      : 'bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-300 dark:hover:bg-gray-600'
+                  ? 'bg-emerald-600 dark:bg-emerald-500 text-white dark:text-white'
+                  : 'bg-gray-900 dark:bg-white text-white dark:text-gray-900 hover:bg-gray-800 dark:hover:bg-gray-100'
                   }`}
               >
                 {saveFlash ? (
