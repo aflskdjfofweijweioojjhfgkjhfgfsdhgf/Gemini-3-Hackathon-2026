@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { SAMPLE_JOB_POSTINGS } from '../constants/sampleJobPostings';
 import { useAuth } from '../context/AuthContext';
 import { getResumeIndexEntries } from '../services/firestoreService';
 import type { ResumeIndexEntry } from '../types';
@@ -193,6 +194,24 @@ const FlowBuilderPage: React.FC = () => {
                             <p className="mt-2 text-xs text-gray-400 dark:text-gray-500">
                                 Minimum 50 characters. Include the full posting for best results.
                             </p>
+
+                            {/* Sample job posting buttons */}
+                            <div className="mt-3 flex flex-wrap items-center gap-2">
+                                <span className="text-xs font-medium text-gray-400 dark:text-gray-500">
+                                    Try a sample:
+                                </span>
+                                {SAMPLE_JOB_POSTINGS.map(sample => (
+                                    <button
+                                        key={sample.label}
+                                        type="button"
+                                        onClick={() => setPasteText(sample.text)}
+                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
+                                    >
+                                        <span>{sample.emoji}</span>
+                                        {sample.label}
+                                    </button>
+                                ))}
+                            </div>
                         </>
                     )}
                 </div>
