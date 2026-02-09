@@ -9,13 +9,25 @@ service cloud.firestore {
     /// Allowlist of permitted UIDs. Only these users can access
     /// any Firestore data. Add the judge/reviewer UID here before
     /// the hackathon submission.
+    function isInUidAllowlist() {
+      return request.auth.uid in [
+        'neqPGLhvL7fVPbxr2RkDowGKGkD3'
+        // Add judge UID here before submission:
+        // 'JUDGE_UID_HERE'
+      ];
+    }
+
+    /// Returns true if the caller has a verified @google.com email.
+    function isGoogleDomain() {
+      return request.auth.token.email_verified == true
+        && request.auth.token.email.matches('.*@google[.]com$');
+    }
+
+    /// Returns true if the caller is authenticated AND either on
+    /// the UID allowlist or has a verified @google.com email.
     function isAllowedUser() {
       return request.auth != null
-        && request.auth.uid in [
-          'neqPGLhvL7fVPbxr2RkDowGKGkD3'
-          // Add judge UID here before submission:
-          // 'JUDGE_UID_HERE'
-        ];
+        && (isInUidAllowlist() || isGoogleDomain());
     }
 
     /// Returns true if the caller is authenticated AND on the allowlist.
@@ -57,12 +69,20 @@ service cloud.firestore {
       allow read: if isOwner(userId);
 
       // CREATE: owner can create their profile on first sign-in.
-      // The subscription field must use the default values — clients
-      // cannot grant themselves Pro access on creation.
+      // Verified @google.com users may create with Pro access;
+      // all other users must use the default Basic subscription.
       allow create: if isOwner(userId)
         && request.resource.data.uid == request.auth.uid
-        && request.resource.data.subscription.status == 'none'
-        && request.resource.data.subscription.plan == 'basic';
+        && (
+          // Google domain users: auto-pro allowed
+          (isGoogleDomain()
+            && request.resource.data.subscription.plan in ['basic', 'pro']
+            && request.resource.data.subscription.status in ['none', 'active'])
+          ||
+          // Everyone else: must use default Basic subscription
+          (request.resource.data.subscription.status == 'none'
+            && request.resource.data.subscription.plan == 'basic')
+        );
 
       // UPDATE: owner can update non-subscription profile fields
       // (displayName, email, ageVerified). Subscription fields are

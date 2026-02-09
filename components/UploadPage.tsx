@@ -1,6 +1,7 @@
-import { ArrowLeft, Clipboard, FileText } from 'lucide-react';
+import { ArrowLeft, Clipboard, FileText, Wand2 } from 'lucide-react';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { SAMPLE_RESUMES } from '../constants/sampleResumes';
 import FileDropzone from './FileDropzone';
 
 /**
@@ -91,6 +92,26 @@ const UploadPage: React.FC = () => {
                             <Clipboard className="w-4 h-4 inline mr-2" />
                             Paste Text
                         </button>
+                    </div>
+
+                    {/* ── "Try a sample" row ─────────────────────── */}
+                    <div className="px-6 pt-4 flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-wider">
+                            Try a sample
+                        </span>
+                        {SAMPLE_RESUMES.map((sample) => (
+                            <button
+                                key={sample.label}
+                                onClick={() => {
+                                    setText(sample.text);
+                                    setActiveTab('paste');
+                                }}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-full border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700/50 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-600/50 hover:border-gray-300 dark:hover:border-gray-500 transition-all duration-200"
+                            >
+                                <Wand2 className="w-3 h-3" />
+                                {sample.emoji} {sample.label}
+                            </button>
+                        ))}
                     </div>
 
                     {/* Content */}
