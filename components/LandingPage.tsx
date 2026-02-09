@@ -26,12 +26,12 @@ const LandingPage: React.FC = () => {
             <img
               src="/images/generative-flower.png"
               alt=""
-              className="absolute inset-0 w-full h-full object-cover opacity-[0.15] dark:opacity-[0.20] blur-sm scale-110"
+              className="absolute inset-0 w-full h-full object-cover opacity-30 dark:opacity-35 scale-110"
             />
-            {/* Top gradient fade */}
-            <div className="absolute inset-0 bg-gradient-to-b from-white via-white/80 to-transparent dark:from-gray-900 dark:via-gray-900/80 dark:to-transparent" />
-            {/* Bottom gradient fade */}
-            <div className="absolute inset-0 bg-gradient-to-t from-white via-transparent to-transparent dark:from-gray-900 dark:via-transparent dark:to-transparent" />
+            {/* Top edge fade only — keeps text readable without hiding the image */}
+            <div className="absolute inset-0 bg-gradient-to-b from-white/90 via-transparent to-transparent dark:from-gray-900/90 dark:via-transparent dark:to-transparent" />
+            {/* Bottom edge fade */}
+            <div className="absolute inset-0 bg-gradient-to-t from-white/90 via-transparent to-transparent dark:from-gray-900/90 dark:via-transparent dark:to-transparent" />
           </div>
 
           <div className="relative max-w-4xl mx-auto">
