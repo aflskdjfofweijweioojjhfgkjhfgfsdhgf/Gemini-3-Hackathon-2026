@@ -1,8 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
-/** Debounce delay for auto-saving inline card fields (ms). */
-const SAVE_DELAY = 800;
-
 interface InlineFieldProps {
     /** Current persisted value */
     value: string;
@@ -19,8 +16,11 @@ interface InlineFieldProps {
 /**
  * A click-to-edit inline text field with auto-save on blur.
  *
- * When empty, shows italic placeholder text that invites the user to fill in.
- * Pressing Enter (single-line) or blurring commits; Escape cancels.
+ * Uses a ref-backed draft so `commit()` always reads the latest typed
+ * value, avoiding stale-closure issues where old and new text could merge.
+ *
+ * When empty, shows italic placeholder text that invites the user to fill
+ * in. Pressing Enter (single-line) or blurring commits; Escape cancels.
  */
 const InlineField: React.FC<InlineFieldProps> = ({
     value,
@@ -32,41 +32,56 @@ const InlineField: React.FC<InlineFieldProps> = ({
     const [editing, setEditing] = useState(false);
     const [draft, setDraft] = useState(value);
     const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
-    const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    // Keep a ref in sync with the latest draft so commit() is never stale
+    const draftRef = useRef(draft);
+    draftRef.current = draft;
+
+    // Keep a ref for the latest persisted value for the same reason
+    const valueRef = useRef(value);
+    valueRef.current = value;
 
     // Sync external value changes while not editing
     useEffect(() => {
         if (!editing) setDraft(value);
     }, [value, editing]);
 
-    useEffect(() => () => {
-        if (timerRef.current) clearTimeout(timerRef.current);
-    }, []);
-
-    const startEdit = (e: React.MouseEvent) => {
+    const startEdit = useCallback((e: React.MouseEvent) => {
         e.stopPropagation();
         setEditing(true);
-        setTimeout(() => inputRef.current?.focus(), 0);
-    };
+        // Use requestAnimationFrame to ensure the input is mounted before focusing
+        requestAnimationFrame(() => {
+            const el = inputRef.current;
+            if (el) {
+                el.focus();
+                // Select all text so the user can immediately replace it
+                el.setSelectionRange(0, el.value.length);
+            }
+        });
+    }, []);
 
+    /**
+     * Commits the current draft. Reads from refs so it never captures a
+     * stale draft or value from a previous render cycle.
+     */
     const commit = useCallback(() => {
         setEditing(false);
-        const trimmed = draft.trim();
-        if (trimmed !== value) {
+        const trimmed = draftRef.current.trim();
+        if (trimmed !== valueRef.current) {
             onSave(trimmed);
         }
-    }, [draft, value, onSave]);
+    }, [onSave]);
 
-    const handleKeyDown = (e: React.KeyboardEvent) => {
+    const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
         if (e.key === 'Enter' && !multiline) {
             e.preventDefault();
             commit();
         }
         if (e.key === 'Escape') {
-            setDraft(value);
+            setDraft(valueRef.current);
             setEditing(false);
         }
-    };
+    }, [commit, multiline]);
 
     if (!editing) {
         const isEmpty = !value;
@@ -74,8 +89,8 @@ const InlineField: React.FC<InlineFieldProps> = ({
             <button
                 onClick={startEdit}
                 className={`text-left truncate transition-colors ${isEmpty
-                        ? 'text-gray-400 dark:text-gray-500 italic hover:text-gray-600 dark:hover:text-gray-400'
-                        : className || 'text-gray-900 dark:text-white'
+                    ? 'text-gray-400 dark:text-gray-500 italic hover:text-gray-600 dark:hover:text-gray-400'
+                    : className || 'text-gray-900 dark:text-white'
                     }`}
             >
                 {isEmpty ? placeholder : value}

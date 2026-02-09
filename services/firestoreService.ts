@@ -432,7 +432,13 @@ export async function updateResumeCardFields(
         const nodeUpdate: Record<string, unknown> = { updatedAt: now };
         if (fields.resumeTitle !== undefined) nodeUpdate.resumeTitle = fields.resumeTitle;
         if (fields.description !== undefined) nodeUpdate.description = fields.description;
-        if (fields.createdFor !== undefined) nodeUpdate.createdFor = fields.createdFor;
+        // Use dot-notation for createdFor subfields so we don't wipe siblings
+        if (fields.createdFor?.organization !== undefined) {
+            nodeUpdate['createdFor.organization'] = fields.createdFor.organization;
+        }
+        if (fields.createdFor?.url !== undefined) {
+            nodeUpdate['createdFor.url'] = fields.createdFor.url;
+        }
 
         batch.update(nodeDoc(uid, nodeId), nodeUpdate);
 
