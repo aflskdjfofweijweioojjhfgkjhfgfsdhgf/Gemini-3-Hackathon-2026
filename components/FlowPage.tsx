@@ -124,26 +124,38 @@ const FlowPage: React.FC = () => {
         return () => { if (saveTimer.current) clearTimeout(saveTimer.current); };
     }, []);
 
-    // ── Debounced graph-state auto-save ──────────────────────
-    /** Delay before auto-saving graph state (ms). */
-    const GRAPH_SAVE_DELAY = 1000;
-    const graphSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    // ── Graph state: save on navigate away ─────────────────
+    /** Holds the latest graph state without triggering re-renders. */
+    const latestGraphState = useRef<FlowGraphState | null>(null);
 
     const handleGraphStateChange = useCallback(
-        (state: FlowGraphState) => {
-            if (graphSaveTimer.current) clearTimeout(graphSaveTimer.current);
-            if (!currentUser || !flowId) return;
-
-            graphSaveTimer.current = setTimeout(async () => {
-                await updateFlowGraphState(currentUser.uid, flowId, state);
-            }, GRAPH_SAVE_DELAY);
-        },
-        [currentUser, flowId],
+        (state: FlowGraphState) => { latestGraphState.current = state; },
+        [],
     );
 
+    /** Persist the current graph state to Firestore (fire-and-forget). */
+    const saveGraphState = useCallback(() => {
+        if (!currentUser || !flowId || !latestGraphState.current) return;
+        updateFlowGraphState(currentUser.uid, flowId, latestGraphState.current);
+    }, [currentUser, flowId]);
+
+    /** Save on back-button click. */
+    const handleBack = useCallback(() => {
+        saveGraphState();
+        navigate('/resumes');
+    }, [saveGraphState, navigate]);
+
+    /** Save on browser tab close / reload. */
     useEffect(() => {
-        return () => { if (graphSaveTimer.current) clearTimeout(graphSaveTimer.current); };
-    }, []);
+        const onBeforeUnload = () => saveGraphState();
+        window.addEventListener('beforeunload', onBeforeUnload);
+        return () => window.removeEventListener('beforeunload', onBeforeUnload);
+    }, [saveGraphState]);
+
+    /** Save on React unmount (in-app route change). */
+    useEffect(() => {
+        return () => saveGraphState();
+    }, [saveGraphState]);
 
     if (loading) {
         return (
@@ -175,7 +187,7 @@ const FlowPage: React.FC = () => {
                     <div className="flex items-center justify-between h-14 gap-4">
                         <div className="flex items-center gap-3 flex-1 min-w-0">
                             <button
-                                onClick={() => navigate('/resumes')}
+                                onClick={handleBack}
                                 className="text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white shrink-0"
                             >
                                 ← Back

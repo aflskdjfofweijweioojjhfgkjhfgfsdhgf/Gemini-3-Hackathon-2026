@@ -1499,11 +1499,9 @@ const LayoutFlow: React.FC<{
         [setEdges],
     );
 
-    /** Debounce timer for viewport changes. */
-    const vpTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    /** Forward viewport changes to parent (stored in ref, no Firestore write). */
     const handleMoveEnd = useCallback((_event: unknown, vp: { x: number; y: number; zoom: number }) => {
-        if (vpTimerRef.current) clearTimeout(vpTimerRef.current);
-        vpTimerRef.current = setTimeout(() => onViewportChange?.(vp), 500);
+        onViewportChange?.(vp);
     }, [onViewportChange]);
 
     /** Run ELK layout whenever the graph structure changes. */
