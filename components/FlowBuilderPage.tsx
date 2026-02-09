@@ -43,7 +43,7 @@ const FlowBuilderPage: React.FC = () => {
     const [loadingResumes, setLoadingResumes] = useState(true);
 
     // Input mode and values
-    const [mode, setMode] = useState<InputMode>('url');
+    const [mode, setMode] = useState<InputMode>('paste');
     const [jobUrl, setJobUrl] = useState('');
     const [pasteText, setPasteText] = useState('');
 
@@ -64,13 +64,25 @@ const FlowBuilderPage: React.FC = () => {
         })();
     }, [currentUser?.uid]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const isValid = mode === 'url'
-        ? /^https?:\/\/.+/.test(jobUrl.trim())
-        : pasteText.trim().length >= 50;
+    const [validationError, setValidationError] = useState('');
 
     const handleSubmit = () => {
-        if (!isValid || !currentUser) return;
+        if (!currentUser) return;
 
+        // Validate based on current mode
+        if (mode === 'url') {
+            if (!/^https?:\/\/.+\..+/.test(jobUrl.trim())) {
+                setValidationError('Enter a valid URL (e.g. https://careers.example.com/job/123)');
+                return;
+            }
+        } else {
+            if (pasteText.trim().length < 50) {
+                setValidationError('Paste at least 50 characters of job posting text.');
+                return;
+            }
+        }
+
+        setValidationError('');
         navigate('/flows/processing', {
             state: {
                 resumeIds,
@@ -228,20 +240,17 @@ const FlowBuilderPage: React.FC = () => {
                 </button>
                 <button
                     onClick={handleSubmit}
-                    disabled={!isValid}
-                    className="inline-flex items-center gap-2 px-6 py-2.5 text-sm font-semibold text-white bg-gray-900 dark:bg-white dark:text-gray-900 rounded-xl hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
+                    className="inline-flex items-center gap-2 px-6 py-2.5 text-sm font-semibold text-white bg-gray-900 dark:bg-white dark:text-gray-900 rounded-xl hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors shadow-sm"
                 >
                     Build Flow
                     <ArrowRight className="w-4 h-4" />
                 </button>
             </div>
 
-            {/* Validation hint */}
-            {!isValid && (
-                <p className="w-full max-w-lg mt-3 text-xs text-center text-amber-600 dark:text-amber-400">
-                    {mode === 'url'
-                        ? 'Enter a valid job posting URL (starting with https://) to continue.'
-                        : 'Paste at least 50 characters of job posting text to continue.'}
+            {/* Validation error */}
+            {validationError && (
+                <p className="w-full max-w-lg mt-3 text-xs text-center text-red-500 dark:text-red-400">
+                    {validationError}
                 </p>
             )}
         </div>

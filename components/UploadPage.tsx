@@ -11,7 +11,7 @@ import FileDropzone from './FileDropzone';
  */
 const UploadPage: React.FC = () => {
     const navigate = useNavigate();
-    const [activeTab, setActiveTab] = useState<'upload' | 'paste'>('upload');
+    const [activeTab, setActiveTab] = useState<'upload' | 'paste'>('paste');
     const [text, setText] = useState('');
 
     /** Reads a file to base64 and navigates to the processing page. */
