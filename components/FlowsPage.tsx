@@ -1,6 +1,7 @@
 import {
-    Archive,
+    ArrowRight,
     Briefcase,
+    Check,
     Clock,
     Edit3,
     FileText,
@@ -8,6 +9,7 @@ import {
     LayoutGrid,
     List,
     Lock,
+    Plus,
     Sparkles,
     Trash2,
     Zap,
@@ -19,8 +21,9 @@ import { useSubscription } from '../context/SubscriptionContext';
 import {
     deleteFlow,
     onFlowIndexChange,
+    onIndexChange,
 } from '../services/firestoreService';
-import { FlowIndexEntry } from '../types';
+import { FlowIndexEntry, ResumeIndexEntry } from '../types';
 import ConfirmDialog from './ConfirmDialog';
 import FlowCard from './FlowCard';
 
@@ -57,10 +60,16 @@ const FlowsPage: React.FC = () => {
     const { currentUser } = useAuth();
     const { isPro } = useSubscription();
 
+    const navigate = useNavigate();
+
     const [flows, setFlows] = useState<FlowIndexEntry[]>([]);
     const [showDeleteDialog, setShowDeleteDialog] = useState(false);
     const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
     const [viewMode, setViewMode] = useState<ViewMode>('cards');
+
+    // Resume selection state (used in empty-flows view)
+    const [resumes, setResumes] = useState<ResumeIndexEntry[]>([]);
+    const [selectedResumeIds, setSelectedResumeIds] = useState<Set<string>>(new Set());
 
     const uid = currentUser?.uid;
 
@@ -69,6 +78,12 @@ const FlowsPage: React.FC = () => {
         if (!uid) return;
         return onFlowIndexChange(uid, setFlows);
     }, [uid]);
+
+    // Subscribe to resume index (for empty-state picker)
+    useEffect(() => {
+        if (!uid || !isPro) return;
+        return onIndexChange(uid, setResumes);
+    }, [uid, isPro]);
 
     const handleDeleteClick = (id: string) => {
         setDeleteTargetId(id);
@@ -84,6 +99,22 @@ const FlowsPage: React.FC = () => {
     };
 
     const sortedFlows = [...flows].sort((a, b) => b.updatedAt - a.updatedAt);
+    const sortedResumes = [...resumes].sort((a, b) => b.updatedAt - a.updatedAt);
+
+    const toggleResumeSelection = (id: string) => {
+        setSelectedResumeIds(prev => {
+            const next = new Set(prev);
+            if (next.has(id)) next.delete(id);
+            else next.add(id);
+            return next;
+        });
+    };
+
+    const handleCreateFlow = () => {
+        if (selectedResumeIds.size === 0) return;
+        const resumeParam = Array.from(selectedResumeIds).join(',');
+        navigate(`/flows/new?resumes=${resumeParam}`);
+    };
 
     return (
         <div className="-m-4 md:-m-6">
@@ -160,24 +191,97 @@ const FlowsPage: React.FC = () => {
                         </Link>
                     </div>
                 ) : flows.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center py-16 px-4">
-                        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-indigo-100 dark:bg-indigo-900/40 mb-4">
-                            <GitMerge className="h-8 w-8 text-indigo-500" />
+                    <div className="flex flex-col items-center py-10 px-4">
+                        {/* Header */}
+                        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 mb-5 shadow-lg shadow-gray-200 dark:shadow-gray-900/40">
+                            <GitMerge className="h-7 w-7" />
                         </div>
-                        <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
-                            No flows yet
+                        <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-1">
+                            Create Your First Flow
                         </h3>
-                        <p className="text-sm text-gray-500 dark:text-gray-400 text-center max-w-sm mb-6">
-                            Select resumes from the Resumes page, then click "Create Flow" to
-                            get started.
+                        <p className="text-sm text-gray-500 dark:text-gray-400 text-center max-w-md mb-8">
+                            Select resumes below and we'll compare them against a job posting.
                         </p>
-                        <Link
-                            to="/resumes"
-                            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition-colors"
-                        >
-                            <Archive className="h-4 w-4" />
-                            Go to Resumes
-                        </Link>
+
+                        {sortedResumes.length === 0 ? (
+                            /* ── No resumes yet — CTA to create one ─── */
+                            <div className="w-full max-w-md flex flex-col items-center py-10 px-6 rounded-2xl border-2 border-dashed border-gray-200 dark:border-gray-700">
+                                <FileText className="h-10 w-10 text-gray-300 dark:text-gray-600 mb-3" />
+                                <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                                    No resumes yet
+                                </p>
+                                <p className="text-xs text-gray-400 dark:text-gray-500 text-center mb-5">
+                                    Build your first resume, then come back to create a flow.
+                                </p>
+                                <Link
+                                    to="/resumes"
+                                    className="inline-flex items-center gap-2 rounded-xl bg-gray-900 dark:bg-white px-5 py-2.5 text-sm font-semibold text-white dark:text-gray-900 shadow-sm hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors"
+                                >
+                                    <Plus className="h-4 w-4" />
+                                    Create a Resume
+                                </Link>
+                            </div>
+                        ) : (
+                            /* ── Resume picker ──────────────────────── */
+                            <div className="w-full max-w-md">
+                                <label className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                                    <FileText className="w-3.5 h-3.5" />
+                                    Select Resumes ({selectedResumeIds.size} of {sortedResumes.length})
+                                </label>
+                                <div className="mt-2 rounded-xl border border-gray-200 dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-700/60 overflow-hidden max-h-72 overflow-y-auto">
+                                    {sortedResumes.map(r => {
+                                        const isSelected = selectedResumeIds.has(r.id);
+                                        return (
+                                            <button
+                                                key={r.id}
+                                                type="button"
+                                                onClick={() => toggleResumeSelection(r.id)}
+                                                className={`w-full flex items-center gap-3 px-4 py-3 text-left transition-colors ${isSelected
+                                                    ? 'bg-indigo-50 dark:bg-indigo-950/30'
+                                                    : 'hover:bg-gray-50 dark:hover:bg-gray-800/60'
+                                                    }`}
+                                            >
+                                                {/* Checkbox */}
+                                                <div className={`flex items-center justify-center h-5 w-5 rounded-md border-2 transition-colors shrink-0 ${isSelected
+                                                    ? 'bg-gray-900 dark:bg-white border-gray-900 dark:border-white'
+                                                    : 'border-gray-300 dark:border-gray-600'
+                                                    }`}>
+                                                    {isSelected && <Check className="h-3 w-3 text-white dark:text-gray-900" />}
+                                                </div>
+
+                                                {/* Resume info */}
+                                                <div className="min-w-0 flex-1">
+                                                    <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">
+                                                        {r.name || 'Unnamed'}
+                                                    </p>
+                                                    <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
+                                                        {r.resumeTitle || r.roleName || 'Untitled resume'}
+                                                    </p>
+                                                </div>
+
+                                                {/* Org badge */}
+                                                {r.createdForOrg && (
+                                                    <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-medium text-gray-400 dark:text-gray-500 bg-gray-100 dark:bg-gray-700/50 rounded-full px-2 py-0.5 shrink-0">
+                                                        <Briefcase className="h-2.5 w-2.5" />
+                                                        {r.createdForOrg}
+                                                    </span>
+                                                )}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+
+                                {/* Create Flow button */}
+                                <button
+                                    onClick={handleCreateFlow}
+                                    disabled={selectedResumeIds.size === 0}
+                                    className="mt-4 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gray-900 dark:bg-white px-5 py-3 text-sm font-semibold text-white dark:text-gray-900 shadow-sm hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                                >
+                                    Create Flow
+                                    <ArrowRight className="h-4 w-4" />
+                                </button>
+                            </div>
+                        )}
                     </div>
                 ) : viewMode === 'cards' ? (
                     /* ── Card grid ──────────────────────────────────── */
