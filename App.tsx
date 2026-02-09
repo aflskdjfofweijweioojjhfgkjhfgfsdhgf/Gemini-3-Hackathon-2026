@@ -4,6 +4,7 @@ import AboutPage from './components/AboutPage';
 import AuthPage from './components/AuthPage';
 import ConsentFlowPage from './components/ConsentFlowPage';
 import CookiePolicyPage from './components/CookiePolicyPage';
+import DocsPage from './components/DocsPage';
 import Editor from './components/Editor';
 import FlowBuilderPage from './components/FlowBuilderPage';
 import FlowPage from './components/FlowPage';
@@ -102,6 +103,18 @@ const App: React.FC = () => {
                     <RequireLegalConsent>
                       <SidebarLayout>
                         <FlowsPage />
+                      </SidebarLayout>
+                    </RequireLegalConsent>
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/docs"
+                element={
+                  <RequireAuth>
+                    <RequireLegalConsent>
+                      <SidebarLayout>
+                        <DocsPage />
                       </SidebarLayout>
                     </RequireLegalConsent>
                   </RequireAuth>
