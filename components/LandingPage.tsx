@@ -21,39 +21,42 @@ const LandingPage: React.FC = () => {
 
         {/* ── Hero ─────────────────────────────────────────────── */}
         <section className="relative pt-32 pb-20 px-4 overflow-hidden">
-          <div className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
+          <div className="absolute inset-0 pointer-events-none overflow-hidden bg-gray-950" aria-hidden="true">
             <img
               src="/images/generative-flower.png"
               alt=""
-              className="absolute inset-0 w-full h-full object-cover"
+              className="absolute inset-0 w-full h-full object-contain"
             />
           </div>
 
           <div className="relative max-w-4xl mx-auto">
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-indigo-500 dark:text-indigo-400 mb-6">
-              Resume Intelligence
-            </p>
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 dark:text-white leading-[1.1] tracking-tight mb-6">
-              Your resume,<br />
-              <span className="text-gray-300 dark:text-gray-600">seen through their eyes.</span>
-            </h1>
-            <p className="text-lg text-gray-500 dark:text-gray-400 max-w-xl leading-relaxed mb-10">
-              Upload once. Get AI-generated feedback from multiple professional perspectives — designed to help you understand how your resume may be perceived before you apply.
-            </p>
-            <div className="flex items-center gap-4">
-              <Link
-                to={currentUser ? '/home' : '/auth'}
-                className="inline-flex items-center gap-2 rounded-xl bg-gray-900 dark:bg-white px-6 py-3 text-sm font-semibold text-white dark:text-gray-900 hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors"
-              >
-                {currentUser ? 'Go to Dashboard' : 'Get Started'}
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-              <Link
-                to="/pricing"
-                className="text-sm font-semibold text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors"
-              >
-                View Pricing →
-              </Link>
+            {/* Glassmorphic text card */}
+            <div className="bg-white/70 dark:bg-gray-900/70 backdrop-blur-xl rounded-2xl p-8 sm:p-10 max-w-2xl border border-white/30 dark:border-gray-700/40 shadow-2xl">
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-indigo-500 dark:text-indigo-400 mb-6">
+                Resume Intelligence
+              </p>
+              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 dark:text-white leading-[1.1] tracking-tight mb-6">
+                Your resume,<br />
+                <span className="text-gray-400 dark:text-gray-500">seen through their eyes.</span>
+              </h1>
+              <p className="text-lg text-gray-600 dark:text-gray-400 max-w-xl leading-relaxed mb-10">
+                Upload once. Get AI-generated feedback from multiple professional perspectives — designed to help you understand how your resume may be perceived before you apply.
+              </p>
+              <div className="flex items-center gap-4">
+                <Link
+                  to={currentUser ? '/home' : '/auth'}
+                  className="inline-flex items-center gap-2 rounded-xl bg-gray-900 dark:bg-white px-6 py-3 text-sm font-semibold text-white dark:text-gray-900 hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors"
+                >
+                  {currentUser ? 'Go to Dashboard' : 'Get Started'}
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+                <Link
+                  to="/pricing"
+                  className="text-sm font-semibold text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors"
+                >
+                  View Pricing →
+                </Link>
+              </div>
             </div>
           </div>
         </section>
