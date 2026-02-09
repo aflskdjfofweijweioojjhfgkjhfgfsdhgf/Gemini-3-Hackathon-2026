@@ -21,17 +21,40 @@ const LandingPage: React.FC = () => {
 
         {/* ── Hero ─────────────────────────────────────────────── */}
         <section className="relative pt-32 pb-20 px-4 overflow-hidden">
-          {/* Background image — subtle texture behind hero text */}
-          <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
-            <img
-              src="/images/generative-flower.png"
-              alt=""
-              className="absolute inset-0 w-full h-full object-cover opacity-30 dark:opacity-35 scale-110"
-            />
-            {/* Top edge fade only — keeps text readable without hiding the image */}
-            <div className="absolute inset-0 bg-gradient-to-b from-white/90 via-transparent to-transparent dark:from-gray-900/90 dark:via-transparent dark:to-transparent" />
-            {/* Bottom edge fade */}
-            <div className="absolute inset-0 bg-gradient-to-t from-white/90 via-transparent to-transparent dark:from-gray-900/90 dark:via-transparent dark:to-transparent" />
+          {/* SVG halftone filter definition */}
+          <svg className="absolute w-0 h-0" aria-hidden="true">
+            <defs>
+              <filter id="halftone" x="0%" y="0%" width="100%" height="100%">
+                {/* Convert to grayscale */}
+                <feColorMatrix type="saturate" values="0" />
+                {/* Crank contrast for graphic look */}
+                <feComponentTransfer>
+                  <feFuncR type="discrete" tableValues="0 0 0.15 0.3 0.5 0.7 0.85 1" />
+                  <feFuncG type="discrete" tableValues="0 0 0.15 0.3 0.5 0.7 0.85 1" />
+                  <feFuncB type="discrete" tableValues="0 0 0.15 0.3 0.5 0.7 0.85 1" />
+                </feComponentTransfer>
+              </filter>
+            </defs>
+          </svg>
+
+          <div className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
+            {/* Image — right-aligned, halftone filtered, with indigo duotone tint */}
+            <div className="absolute inset-y-0 -right-16 w-[70%]">
+              <img
+                src="/images/generative-flower.png"
+                alt=""
+                className="w-full h-full object-cover"
+                style={{ filter: 'url(#halftone) contrast(1.2)' }}
+              />
+              {/* Indigo duotone overlay */}
+              <div className="absolute inset-0 bg-indigo-500/20 dark:bg-indigo-400/15 mix-blend-multiply dark:mix-blend-screen" />
+            </div>
+            {/* Hard left fade — keeps text area completely clean */}
+            <div className="absolute inset-0 bg-gradient-to-r from-white via-white/95 via-40% to-transparent dark:from-gray-900 dark:via-gray-900/95" />
+            {/* Bottom fade */}
+            <div className="absolute inset-0 bg-gradient-to-t from-white via-transparent to-transparent dark:from-gray-900 dark:via-transparent" />
+            {/* Top fade */}
+            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-transparent dark:from-gray-900/60 dark:via-transparent" />
           </div>
 
           <div className="relative max-w-4xl mx-auto">
