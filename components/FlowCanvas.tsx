@@ -72,8 +72,11 @@ const ELK_OPTIONS: Record<string, string> = {
     'elk.algorithm': 'layered',
     'elk.direction': 'RIGHT',
     'elk.layered.spacing.nodeNodeBetweenLayers': '120',
-    'elk.spacing.nodeNode': '40',
+    'elk.layered.spacing.edgeNodeBetweenLayers': '80',
+    'elk.spacing.nodeNode': '80',
     'elk.layered.nodePlacement.strategy': 'SIMPLE',
+    'elk.separateConnectedComponents': 'true',
+    'elk.spacing.componentComponent': '150',
 };
 
 /**
@@ -92,10 +95,18 @@ async function getLayoutedElements(
     nodes: Node[],
     edges: Edge[],
 ): Promise<{ nodes: Node[]; edges: Edge[] }> {
+    // Only send connected nodes to ELK — orphans waste layout time
+    // and can push connected nodes apart.
+    const connectedNodeIds = new Set<string>();
+    edges.forEach((e) => {
+        connectedNodeIds.add(e.source);
+        connectedNodeIds.add(e.target);
+    });
+
     const graph = {
         id: 'root',
         layoutOptions: ELK_OPTIONS,
-        children: nodes.map((node) => {
+        children: nodes.filter((n) => connectedNodeIds.has(n.id)).map((node) => {
             /** Per-node ELK layout options for layer ordering. */
             const nodeLayoutOptions: Record<string, string> = {
                 'org.eclipse.elk.portConstraints': 'FIXED_ORDER',
@@ -830,11 +841,17 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
         const filteredBlocks = SECTION_BLOCKS.filter(b => activeFilters.has(b.key));
 
         // ── Layer 0: Flow root ──────────────────────────────
+        // Semantic handles: one shared source handle for all outgoing resume edges.
         allNodes.push({
             id: 'flow-root',
             type: 'flowRoot',
             position: { x: 0, y: 0 },
-            data: { title: flow.title, resumeCount: resumes.length },
+            data: {
+                title: flow.title,
+                resumeCount: resumes.length,
+                sourceHandles: [{ id: 'flow-root-out' }],
+                targetHandles: [],
+            },
             draggable: true,
             selectable: true,
             width: FLOW_NODE_W,
@@ -846,6 +863,8 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
         filteredBlocks.forEach((block) => {
             const groupId = `section-group-${block.key}`;
 
+            // Semantic handles: one shared target for all incoming edges,
+            // one shared source for the outgoing edge to structured-resume.
             allNodes.push({
                 id: groupId,
                 type: 'sectionGroup',
@@ -855,6 +874,8 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
                     iconKey: block.key,
                     colorBg: block.color.bg,
                     colorText: block.color.text,
+                    sourceHandles: [{ id: `${groupId}-out` }],
+                    targetHandles: [{ id: `${groupId}-in` }],
                 },
                 draggable: true,
                 selectable: true,
@@ -867,6 +888,7 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
             allEdges.push({
                 id: `edge-sec-${block.key}`,
                 source: groupId,
+                sourceHandle: `${groupId}-out`,
                 target: 'structured-resume',
                 targetHandle: `in-${block.key}`,
                 type: 'deletable',
@@ -883,6 +905,7 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
             const resumeNodeId = `resume-${r.id}`;
 
             // Layer 1: Resume card
+            // Semantic handles: one target (from flow root), one source (to children/sections)
             allNodes.push({
                 id: resumeNodeId,
                 type: 'resumeCard',
@@ -893,6 +916,8 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
                     expanded: isExpanded,
                     childCount: filteredChildren.length,
                     resumeId: r.id,
+                    sourceHandles: [{ id: `${resumeNodeId}-out` }],
+                    targetHandles: [{ id: `${resumeNodeId}-in` }],
                 },
                 draggable: true,
                 selectable: true,
@@ -900,11 +925,13 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
                 height: RESUME_NODE_H,
             });
 
-            // Flow root → resume card edge
+            // Flow root → resume card edge (shared source handle on flow root)
             allEdges.push({
                 id: `edge-flow-${r.id}`,
                 source: 'flow-root',
+                sourceHandle: 'flow-root-out',
                 target: resumeNodeId,
+                targetHandle: `${resumeNodeId}-in`,
                 type: 'default',
 
                 style: { stroke: '#818cf8', strokeWidth: 2 },
@@ -918,7 +945,9 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
                     allEdges.push({
                         id: `edge-resume-sec-${r.id}-${sectionKey}`,
                         source: resumeNodeId,
+                        sourceHandle: `${resumeNodeId}-out`,
                         target: `section-group-${sectionKey}`,
+                        targetHandle: `section-group-${sectionKey}-in`,
                         type: 'deletable',
 
                         style: { stroke: '#a78bfa', strokeWidth: 1.5 },
@@ -930,6 +959,7 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
                     const isChildExpanded = expandedChildren.has(child.id) && child.subItems.length > 0;
 
                     // Layer 2: Child node
+                    // Semantic handles: one target (from resume), one source (to section group)
                     allNodes.push({
                         id: child.id,
                         type: 'resumeChild',
@@ -940,6 +970,8 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
                             childId: child.id,
                             subItemCount: child.subItems.length,
                             expanded: isChildExpanded,
+                            sourceHandles: [{ id: `${child.id}-out` }],
+                            targetHandles: [{ id: `${child.id}-in` }],
                         },
                         draggable: true,
                         selectable: true,
@@ -951,7 +983,9 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
                     allEdges.push({
                         id: `edge-rc-${child.id}`,
                         source: resumeNodeId,
+                        sourceHandle: `${resumeNodeId}-out`,
                         target: child.id,
+                        targetHandle: `${child.id}-in`,
                         type: 'default',
 
                         style: { stroke: '#a78bfa', strokeWidth: 1.5 },
@@ -961,7 +995,9 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
                     allEdges.push({
                         id: `edge-child-sec-${child.id}`,
                         source: child.id,
+                        sourceHandle: `${child.id}-out`,
                         target: `section-group-${child.sectionKey}`,
+                        targetHandle: `section-group-${child.sectionKey}-in`,
                         type: 'deletable',
 
                         style: { stroke: '#c4b5fd', strokeWidth: 1.5 },
@@ -975,7 +1011,12 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
                                 id: gcId,
                                 type: 'resumeGrandchild',
                                 position: { x: 0, y: 0 },
-                                data: { label: sub, sectionKey: child.sectionKey },
+                                data: {
+                                    label: sub,
+                                    sectionKey: child.sectionKey,
+                                    sourceHandles: [{ id: `${gcId}-out` }],
+                                    targetHandles: [{ id: `${gcId}-in` }],
+                                },
                                 draggable: true,
                                 selectable: true,
                                 width: GRANDCHILD_NODE_W,
@@ -986,7 +1027,9 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
                             allEdges.push({
                                 id: `edge-gc-${gcId}`,
                                 source: child.id,
+                                sourceHandle: `${child.id}-out`,
                                 target: gcId,
+                                targetHandle: `${gcId}-in`,
                                 type: 'default',
                                 style: { stroke: '#c4b5fd', strokeWidth: 1 },
                             });
@@ -997,53 +1040,28 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
         });
 
         // ── Layer 4: Structured Resume output node ──────────
+        // Semantic handles: one target per active section filter.
+        const structuredTargetHandles: HandleItem[] = filteredBlocks.map((b) => ({
+            id: `in-${b.key}`,
+        }));
         allNodes.push({
             id: 'structured-resume',
             type: 'structuredResume',
             position: { x: 0, y: 0 },
-            data: { sectionCount: filteredBlocks.length, activeFilters: activeFilterArr },
+            data: {
+                sectionCount: filteredBlocks.length,
+                activeFilters: activeFilterArr,
+                sourceHandles: [],
+                targetHandles: structuredTargetHandles,
+            },
             draggable: true,
             selectable: true,
             width: STRUCTURED_RESUME_W,
             height: STRUCTURED_RESUME_H,
         });
 
-        // ── Post-process: assign handle IDs to edges & compute handle arrays ──
-        // For each edge, ensure a unique sourceHandle and targetHandle ID exists.
-        allEdges.forEach((e) => {
-            if (!e.sourceHandle) e.sourceHandle = `sh-${e.id}`;
-            if (!e.targetHandle) e.targetHandle = `th-${e.id}`;
-        });
-
-        // Collect source and target handle IDs per node from edge definitions.
-        const sourceHandleMap = new Map<string, HandleItem[]>();
-        const targetHandleMap = new Map<string, HandleItem[]>();
-
-        allEdges.forEach((e) => {
-            if (e.sourceHandle) {
-                const list = sourceHandleMap.get(e.source) ?? [];
-                if (!list.some(h => h.id === e.sourceHandle)) {
-                    list.push({ id: e.sourceHandle });
-                }
-                sourceHandleMap.set(e.source, list);
-            }
-            if (e.targetHandle) {
-                const list = targetHandleMap.get(e.target) ?? [];
-                if (!list.some(h => h.id === e.targetHandle)) {
-                    list.push({ id: e.targetHandle });
-                }
-                targetHandleMap.set(e.target, list);
-            }
-        });
-
-        // Attach computed handle arrays to each node's data.
-        allNodes.forEach((n) => {
-            n.data = {
-                ...n.data,
-                sourceHandles: sourceHandleMap.get(n.id) ?? [],
-                targetHandles: targetHandleMap.get(n.id) ?? [],
-            };
-        });
+        // Handle arrays are now defined inline on each node above.
+        // No post-processing needed — edges reference the semantic handle IDs directly.
 
         console.log('[FlowCanvas] Graph built:', {
             nodes: allNodes.length,
