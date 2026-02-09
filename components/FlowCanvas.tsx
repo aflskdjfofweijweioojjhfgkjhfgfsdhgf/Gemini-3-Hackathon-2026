@@ -16,10 +16,8 @@ import {
     ReactFlow,
     ReactFlowProvider,
     useEdgesState,
-    useNodeConnections,
-    useNodesData,
     useNodesState,
-    useReactFlow,
+    useReactFlow
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import ELK from 'elkjs/lib/elk.bundled.js';
@@ -398,6 +396,8 @@ interface SectionGroupData extends Record<string, unknown> {
     iconKey: string;
     colorBg: string;
     colorText: string;
+    /** Pre-aggregated items from ALL resumes for this section. */
+    aggregatedItems: { label: string; resumeId: string }[];
     sourceHandles: HandleItem[];
     targetHandles: HandleItem[];
 }
@@ -865,30 +865,7 @@ const ResumeGrandchildNode: React.FC<NodeProps<Node<ResumeGrandchildData>>> = ({
  */
 const SectionGroupNode: React.FC<NodeProps<Node<SectionGroupData>>> = ({ data }) => {
     const Icon = ICON_MAP[data.iconKey] ?? FileText;
-
-    // Get all incoming connections to this node's target handle
-    const connections = useNodeConnections({ handleType: 'target' });
-
-    // Get data for every connected source node
-    const sourceIds = connections.map((c) => c.source);
-    const sourcesData = useNodesData(sourceIds);
-
-    // Extract individual items from connected categoryGroup nodes
-    const aggregatedItems: { label: string; resumeId: string; colorBg: string }[] = [];
-    (sourcesData ?? []).filter(Boolean).forEach((n) => {
-        const d = n.data as Record<string, unknown>;
-        const items = d?.items as CategoryGroupItem[] | undefined;
-        const resumeId = d?.resumeId as string | undefined;
-        if (items) {
-            items.forEach((item) => {
-                aggregatedItems.push({
-                    label: item.label,
-                    resumeId: resumeId ?? '',
-                    colorBg: data.colorBg,
-                });
-            });
-        }
-    });
+    const items = data.aggregatedItems;
 
     return (
         <div
@@ -912,21 +889,21 @@ const SectionGroupNode: React.FC<NodeProps<Node<SectionGroupData>>> = ({ data })
                 <span className="text-[10px] font-semibold text-gray-600 dark:text-gray-300 uppercase tracking-wider">
                     {data.label}
                 </span>
-                {aggregatedItems.length > 0 && (
+                {items.length > 0 && (
                     <span className="text-[9px] font-medium text-gray-400 dark:text-gray-500 ml-1">
-                        ({aggregatedItems.length})
+                        ({items.length})
                     </span>
                 )}
             </div>
-            {aggregatedItems.length > 0 && (
+            {items.length > 0 && (
                 <div className="pt-5 px-3 pb-2 flex flex-col gap-0.5">
-                    {aggregatedItems.map((item, i) => (
+                    {items.map((item, i) => (
                         <div
                             key={`${item.resumeId}-${i}`}
                             className="text-[10px] text-gray-500 dark:text-gray-400 truncate flex items-center gap-1.5"
                             style={{ height: SECTION_GROUP_ITEM_H }}
                         >
-                            <span className={`inline-block w-1.5 h-1.5 rounded-full shrink-0 ${item.colorBg}`} />
+                            <span className={`inline-block w-1.5 h-1.5 rounded-full shrink-0 ${data.colorBg}`} />
                             <span className="truncate">{item.label}</span>
                         </div>
                     ))}
@@ -1190,23 +1167,24 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
 
         // ── Layer 3: Section block groups (singleton per key) ──
         // Created before resume iteration so edges can reference them.
-        // Pre-compute aggregated item counts per section key
-        // (across all expanded resumes) for dynamic section group sizing.
-        const sectionItemCounts = new Map<string, number>();
+        // Pre-compute aggregated items per section key
+        // from ALL resumes (not just expanded) for section group display.
+        const sectionItems = new Map<string, { label: string; resumeId: string }[]>();
         resumes.forEach((r) => {
-            if (!expandedResumes.has(r.id)) return;
             const children = childrenByResume.get(r.id) ?? [];
             children.filter(c => activeFilters.has(c.sectionKey)).forEach(c => {
-                sectionItemCounts.set(c.sectionKey, (sectionItemCounts.get(c.sectionKey) ?? 0) + 1);
+                const list = sectionItems.get(c.sectionKey) ?? [];
+                list.push({ label: c.label, resumeId: r.id });
+                sectionItems.set(c.sectionKey, list);
             });
         });
 
         filteredBlocks.forEach((block) => {
             const groupId = `section-group-${block.key}`;
-            const itemCount = sectionItemCounts.get(block.key) ?? 0;
+            const items = sectionItems.get(block.key) ?? [];
             const sectionH = Math.max(
                 SECTION_GROUP_HEADER_H + 8,
-                SECTION_GROUP_HEADER_H + itemCount * SECTION_GROUP_ITEM_H + 12,
+                SECTION_GROUP_HEADER_H + items.length * SECTION_GROUP_ITEM_H + 12,
             );
 
             // Semantic handles: one shared target for all incoming edges,
@@ -1220,6 +1198,7 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
                     iconKey: block.key,
                     colorBg: block.color.bg,
                     colorText: block.color.text,
+                    aggregatedItems: items,
                     sourceHandles: [{ id: `${groupId}-out` }],
                     targetHandles: [{ id: `${groupId}-in` }],
                 },
