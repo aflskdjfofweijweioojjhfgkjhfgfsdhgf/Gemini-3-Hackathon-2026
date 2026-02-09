@@ -233,6 +233,8 @@ interface ResumeChildItem {
     label: string;
     /** Expandable sub-items (e.g. responsibilities for a job). */
     subItems: string[];
+    /** Structured fields from the source data (section-specific). */
+    fields: Record<string, string | null | undefined>;
 }
 
 /**
@@ -251,6 +253,13 @@ function extractChildren(node: ResumeNodeType): ResumeChildItem[] {
             sectionKey: 'person',
             label: d.person.name + (d.person.summary ? ` — ${d.person.summary.slice(0, 60)}…` : ''),
             subItems: [],
+            fields: {
+                name: d.person.name,
+                email: d.person.email,
+                phone: d.person.telephone,
+                url: d.person.url,
+                summary: d.person.summary,
+            },
         });
     }
 
@@ -262,17 +271,31 @@ function extractChildren(node: ResumeNodeType): ResumeChildItem[] {
             sectionKey: 'workExperience',
             label: `${w.roleName}${org ? ` @ ${org}` : ''}`,
             subItems: w.responsibilities ?? [],
+            fields: {
+                roleName: w.roleName,
+                organization: w.worksFor?.name,
+                startDate: w.startDate,
+                endDate: w.endDate,
+                employmentType: w.employmentType,
+                workLocationType: w.workLocationType,
+            },
         });
     });
 
-    // Education — relevantCoursework and activities as sub-items
+    // Education
     d.education?.forEach((e, i) => {
         const parts = [e.degree, e.field, e.institution].filter(Boolean);
         items.push({
             id: `${node.id}-education-${i}`,
             sectionKey: 'education',
             label: parts.join(', ') || 'Education entry',
-            subItems: [], // EducationSchema doesn't have sub-arrays in the Zod schema
+            subItems: [],
+            fields: {
+                institution: e.institution,
+                degree: e.degree,
+                field: e.field,
+                graduationDate: e.graduationDate,
+            },
         });
     });
 
@@ -283,6 +306,7 @@ function extractChildren(node: ResumeNodeType): ResumeChildItem[] {
             sectionKey: 'skills',
             label: s,
             subItems: [],
+            fields: {},
         });
     });
 
@@ -293,6 +317,7 @@ function extractChildren(node: ResumeNodeType): ResumeChildItem[] {
             sectionKey: 'certifications',
             label: c,
             subItems: [],
+            fields: {},
         });
     });
 
@@ -384,6 +409,8 @@ interface CategoryGroupItem {
     label: string;
     /** Expandable sub-items (e.g. responsibilities, keywords). */
     subItems: string[];
+    /** Structured fields from the source data (section-specific). */
+    fields: Record<string, string | null | undefined>;
 }
 
 interface CategoryGroupNodeData extends Record<string, unknown> {
@@ -500,7 +527,10 @@ const ICON_MAP: Record<string, React.FC<{ className?: string }>> = {};
 SECTION_BLOCKS.forEach(b => { ICON_MAP[b.key] = b.icon; });
 
 // ── Sub-item row height for expanded items ──
-const SUB_ITEM_ROW_H = 26;
+/** Estimated height per wrapped responsibility line (multi-line). */
+const SUB_ITEM_ROW_H = 52;
+/** Height for the structured header section of an expanded mini-card. */
+const EXPANDED_CARD_HEADER_H = 56;
 
 // ── CategoryGroupNode (grouped resume items per section) ────
 
@@ -607,46 +637,124 @@ const CategoryGroupNode: React.FC<NodeProps<Node<CategoryGroupNodeData>>> = ({ d
                                 </div>
                             </div>
 
-                            {/* Expanded sub-items */}
+                            {/* Expanded structured mini-card */}
                             {isItemExpanded && (
-                                <div className="bg-gray-50/50 dark:bg-gray-800/80 border-t border-gray-100 dark:border-gray-700/50">
-                                    {item.subItems.map((sub, si) => (
-                                        <div
-                                            key={`${item.id}-sub-${si}`}
-                                            className="group/sub flex items-center gap-2 pl-8 pr-3 hover:bg-gray-100/80 dark:hover:bg-gray-700/30 transition-colors"
-                                            style={{ height: SUB_ITEM_ROW_H }}
-                                        >
-                                            <span className="text-[10px] text-gray-300 dark:text-gray-600 w-3 text-right shrink-0 font-mono">
-                                                {si + 1}
-                                            </span>
-                                            <span className="text-[11px] text-gray-600 dark:text-gray-400 truncate flex-1 leading-tight">
-                                                {sub}
-                                            </span>
-                                            {/* Sub-item edit/delete */}
-                                            <div className="flex items-center gap-0.5 opacity-0 group-hover/sub:opacity-100 transition-opacity shrink-0">
-                                                <button
-                                                    className="p-0.5 rounded hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-300 hover:text-blue-500 transition-colors"
-                                                    onClick={(e) => {
-                                                        e.stopPropagation();
-                                                        console.log('[CategoryGroup] Edit sub:', data.resumeId, data.sectionKey, idx, si);
-                                                    }}
-                                                    title="Edit sub-item"
-                                                >
-                                                    <Pencil className="h-2.5 w-2.5" />
-                                                </button>
-                                                <button
-                                                    className="p-0.5 rounded hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-300 hover:text-red-500 transition-colors"
-                                                    onClick={(e) => {
-                                                        e.stopPropagation();
-                                                        console.log('[CategoryGroup] Delete sub:', data.resumeId, data.sectionKey, idx, si);
-                                                    }}
-                                                    title="Delete sub-item"
-                                                >
-                                                    <Trash2 className="h-2.5 w-2.5" />
-                                                </button>
+                                <div className="mx-2 mb-2 mt-1 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800/90 overflow-hidden shadow-sm"
+                                    style={{ borderLeftWidth: 3, borderLeftColor: 'currentColor' }}
+                                >
+                                    {/* ── Section-aware card header ── */}
+                                    {data.sectionKey === 'workExperience' && (
+                                        <div className="px-3 py-2 bg-gray-50/80 dark:bg-gray-700/30 border-b border-gray-100 dark:border-gray-700/50">
+                                            <div className="text-xs font-semibold text-gray-800 dark:text-gray-200">
+                                                {item.fields.roleName ?? item.label}
+                                            </div>
+                                            <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                                                {item.fields.organization && (
+                                                    <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                                                        {item.fields.organization}
+                                                    </span>
+                                                )}
+                                                {(item.fields.startDate || item.fields.endDate) && (
+                                                    <>
+                                                        <span className="text-[10px] text-gray-300 dark:text-gray-600">·</span>
+                                                        <span className="text-[10px] text-gray-400 dark:text-gray-500 tabular-nums">
+                                                            {item.fields.startDate ?? '?'} – {item.fields.endDate ?? 'Present'}
+                                                        </span>
+                                                    </>
+                                                )}
+                                                {item.fields.employmentType && (
+                                                    <>
+                                                        <span className="text-[10px] text-gray-300 dark:text-gray-600">·</span>
+                                                        <span className="text-[10px] text-gray-400 dark:text-gray-500">
+                                                            {item.fields.employmentType}
+                                                        </span>
+                                                    </>
+                                                )}
                                             </div>
                                         </div>
-                                    ))}
+                                    )}
+                                    {data.sectionKey === 'education' && (
+                                        <div className="px-3 py-2 bg-gray-50/80 dark:bg-gray-700/30 border-b border-gray-100 dark:border-gray-700/50">
+                                            <div className="text-xs font-semibold text-gray-800 dark:text-gray-200">
+                                                {[item.fields.degree, item.fields.field].filter(Boolean).join(', ') || 'Degree'}
+                                            </div>
+                                            <div className="flex items-center gap-1.5 mt-0.5">
+                                                {item.fields.institution && (
+                                                    <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                                                        {item.fields.institution}
+                                                    </span>
+                                                )}
+                                                {item.fields.graduationDate && (
+                                                    <>
+                                                        <span className="text-[10px] text-gray-300 dark:text-gray-600">·</span>
+                                                        <span className="text-[10px] text-gray-400 dark:text-gray-500 tabular-nums">
+                                                            {item.fields.graduationDate}
+                                                        </span>
+                                                    </>
+                                                )}
+                                            </div>
+                                        </div>
+                                    )}
+                                    {data.sectionKey === 'person' && (
+                                        <div className="px-3 py-2 bg-gray-50/80 dark:bg-gray-700/30 border-b border-gray-100 dark:border-gray-700/50">
+                                            <div className="text-xs font-semibold text-gray-800 dark:text-gray-200">
+                                                {item.fields.name ?? item.label}
+                                            </div>
+                                            <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                                                {item.fields.email && (
+                                                    <span className="text-[10px] text-gray-400 dark:text-gray-500">{item.fields.email}</span>
+                                                )}
+                                                {item.fields.phone && (
+                                                    <>
+                                                        <span className="text-[10px] text-gray-300 dark:text-gray-600">·</span>
+                                                        <span className="text-[10px] text-gray-400 dark:text-gray-500">{item.fields.phone}</span>
+                                                    </>
+                                                )}
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* ── Sub-item bullets (responsibilities, etc.) ── */}
+                                    {item.subItems.length > 0 && (
+                                        <div className="divide-y divide-gray-50 dark:divide-gray-700/30">
+                                            {item.subItems.map((sub, si) => (
+                                                <div
+                                                    key={`${item.id}-sub-${si}`}
+                                                    className="group/sub flex gap-2 px-3 py-1.5 hover:bg-gray-50/80 dark:hover:bg-gray-700/20 transition-colors"
+                                                >
+                                                    <span className="text-[10px] text-gray-300 dark:text-gray-600 w-3 text-right shrink-0 font-mono pt-0.5">
+                                                        {si + 1}
+                                                    </span>
+                                                    <span className="text-[11px] text-gray-600 dark:text-gray-400 flex-1 leading-relaxed whitespace-normal">
+                                                        {sub}
+                                                    </span>
+                                                    {/* Sub-item edit/delete */}
+                                                    <div className="flex items-start gap-0.5 opacity-0 group-hover/sub:opacity-100 transition-opacity shrink-0 pt-0.5">
+                                                        <button
+                                                            className="p-0.5 rounded hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-300 hover:text-blue-500 transition-colors"
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                console.log('[CategoryGroup] Edit sub:', data.resumeId, data.sectionKey, idx, si);
+                                                            }}
+                                                            title="Edit sub-item"
+                                                        >
+                                                            <Pencil className="h-2.5 w-2.5" />
+                                                        </button>
+                                                        <button
+                                                            className="p-0.5 rounded hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-300 hover:text-red-500 transition-colors"
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                console.log('[CategoryGroup] Delete sub:', data.resumeId, data.sectionKey, idx, si);
+                                                            }}
+                                                            title="Delete sub-item"
+                                                        >
+                                                            <Trash2 className="h-2.5 w-2.5" />
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
                                 </div>
                             )}
                         </div>
@@ -1181,11 +1289,16 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
                         id: item.id,
                         label: item.label,
                         subItems: item.subItems,
+                        fields: item.fields,
                     }));
-                    // Dynamic height: account for expanded sub-items
+                    // Dynamic height: header + rows + expanded card (header + multi-line subs)
                     const nodeHeight = CATEGORY_HEADER_H + catItems.reduce((h, ci) => {
                         h += CATEGORY_ITEM_ROW_H;
-                        if (expandedSubItems.has(ci.id)) h += ci.subItems.length * SUB_ITEM_ROW_H;
+                        if (expandedSubItems.has(ci.id)) {
+                            h += EXPANDED_CARD_HEADER_H;
+                            h += ci.subItems.length * SUB_ITEM_ROW_H;
+                            h += 12; // bottom padding
+                        }
                         return h;
                     }, 0);
 
