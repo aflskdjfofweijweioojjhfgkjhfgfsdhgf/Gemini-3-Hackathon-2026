@@ -42,8 +42,8 @@ import {
     X,
     Zap,
 } from 'lucide-react';
-import React, { memo, useCallback, useLayoutEffect, useMemo, useState } from 'react';
-import { FlowDoc, ResumeIndexEntry, ResumeNode as ResumeNodeType } from '../types';
+import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { FlowDoc, FlowGraphState, ResumeIndexEntry, ResumeNode as ResumeNodeType } from '../types';
 import ResumeCard from './ResumeCard';
 
 // ── Layout constants (node dimensions for ELK) ─────────────────
@@ -1090,6 +1090,10 @@ export interface FlowCanvasProps {
     uid: string;
     /** Currently active section type filter keys. */
     activeFilters: Set<string>;
+    /** Persisted graph UI state to hydrate on mount. */
+    initialGraphState?: FlowGraphState;
+    /** Called whenever the graph UI state changes so it can be saved. */
+    onGraphStateChange?: (state: FlowGraphState) => void;
 }
 
 /**
@@ -1105,13 +1109,22 @@ export interface FlowCanvasProps {
  * ELK's layered algorithm (direction: RIGHT) automatically computes optimal
  * positions for all nodes based on the edge graph.
  */
-const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, activeFilters }) => {
+const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, activeFilters, initialGraphState, onGraphStateChange }) => {
     /** Set of expanded resume card IDs (level 0 → level 1). */
-    const [expandedResumes, setExpandedResumes] = useState<Set<string>>(new Set());
+    const [expandedResumes, setExpandedResumes] = useState<Set<string>>(
+        () => new Set(initialGraphState?.expandedResumes ?? []),
+    );
     /** Set of expanded child node IDs (level 1 → level 2). */
-    const [expandedChildren, setExpandedChildren] = useState<Set<string>>(new Set());
+    const [expandedChildren, setExpandedChildren] = useState<Set<string>>(
+        () => new Set(initialGraphState?.expandedChildren ?? []),
+    );
     /** Set of expanded sub-item IDs within category group nodes. */
-    const [expandedSubItems, setExpandedSubItems] = useState<Set<string>>(new Set());
+    const [expandedSubItems, setExpandedSubItems] = useState<Set<string>>(
+        () => new Set(initialGraphState?.expandedSubItems ?? []),
+    );
+
+    /** Ref to the saved viewport so LayoutFlow can restore instead of fitView. */
+    const savedViewportRef = useRef(initialGraphState?.viewport);
 
     const toggleResumeExpand = useCallback((resumeId: string) => {
         setExpandedResumes(prev => {
@@ -1417,6 +1430,32 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
         }
     }, [toggleResumeExpand, toggleChildExpand]);
 
+    // ── Emit graph state changes ────────────────────────────────
+    const viewportRef = useRef(initialGraphState?.viewport);
+
+    const emitGraphState = useCallback(() => {
+        onGraphStateChange?.({
+            expandedResumes: Array.from(expandedResumes),
+            expandedChildren: Array.from(expandedChildren),
+            expandedSubItems: Array.from(expandedSubItems),
+            activeFilters: Array.from(activeFilters),
+            viewport: viewportRef.current,
+        });
+    }, [expandedResumes, expandedChildren, expandedSubItems, activeFilters, onGraphStateChange]);
+
+    // Fire whenever any expansion or filter state changes
+    const isFirstRender = useRef(true);
+    useEffect(() => {
+        if (isFirstRender.current) { isFirstRender.current = false; return; }
+        emitGraphState();
+    }, [emitGraphState]);
+
+    /** Called by LayoutFlow when the user pans/zooms. */
+    const handleViewportChange = useCallback((vp: { x: number; y: number; zoom: number }) => {
+        viewportRef.current = vp;
+        emitGraphState();
+    }, [emitGraphState]);
+
     return (
         <ReactFlowProvider>
             <LayoutFlow
@@ -1424,6 +1463,8 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
                 initialEdges={initialEdges}
                 nodeTypes={nodeTypes}
                 handleNodeClick={handleNodeClick}
+                savedViewport={savedViewportRef.current}
+                onViewportChange={handleViewportChange}
             />
         </ReactFlowProvider>
     );
@@ -1438,10 +1479,14 @@ const LayoutFlow: React.FC<{
     initialEdges: Edge[];
     nodeTypes: Record<string, React.ComponentType<NodeProps<Node>>>;
     handleNodeClick: (_event: React.MouseEvent, node: Node) => void;
-}> = ({ initialNodes, initialEdges, nodeTypes, handleNodeClick }) => {
+    savedViewport?: { x: number; y: number; zoom: number };
+    onViewportChange?: (vp: { x: number; y: number; zoom: number }) => void;
+}> = ({ initialNodes, initialEdges, nodeTypes, handleNodeClick, savedViewport, onViewportChange }) => {
     const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
     const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
-    const { fitView } = useReactFlow();
+    const { fitView, setViewport } = useReactFlow();
+    /** Track whether initial viewport has been restored to avoid overriding with fitView. */
+    const viewportRestoredRef = useRef(false);
 
     /** Handle new connections drawn by the user. */
     const onConnect = useCallback(
@@ -1454,6 +1499,13 @@ const LayoutFlow: React.FC<{
         [setEdges],
     );
 
+    /** Debounce timer for viewport changes. */
+    const vpTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const handleMoveEnd = useCallback((_event: unknown, vp: { x: number; y: number; zoom: number }) => {
+        if (vpTimerRef.current) clearTimeout(vpTimerRef.current);
+        vpTimerRef.current = setTimeout(() => onViewportChange?.(vp), 500);
+    }, [onViewportChange]);
+
     /** Run ELK layout whenever the graph structure changes. */
     useLayoutEffect(() => {
         getLayoutedElements(initialNodes, initialEdges).then(
@@ -1461,13 +1513,20 @@ const LayoutFlow: React.FC<{
                 setNodes(layoutedNodes);
                 setEdges(layoutedEdges);
 
-                // Fit view after layout settles
+                // Restore saved viewport on first load, otherwise fitView
                 window.requestAnimationFrame(() => {
-                    setTimeout(() => fitView({ padding: 0.15, duration: 300 }), 50);
+                    setTimeout(() => {
+                        if (savedViewport && !viewportRestoredRef.current) {
+                            setViewport(savedViewport, { duration: 300 });
+                            viewportRestoredRef.current = true;
+                        } else {
+                            fitView({ padding: 0.15, duration: 300 });
+                        }
+                    }, 50);
                 });
             },
         );
-    }, [initialNodes, initialEdges, setNodes, setEdges, fitView]);
+    }, [initialNodes, initialEdges, setNodes, setEdges, fitView, setViewport, savedViewport]);
 
     return (
         <div className="w-full h-full">
@@ -1480,12 +1539,13 @@ const LayoutFlow: React.FC<{
                 onEdgesChange={onEdgesChange}
                 onConnect={onConnect}
                 onNodeClick={handleNodeClick}
+                onMoveEnd={handleMoveEnd}
                 nodesDraggable={false}
                 nodesConnectable
                 elementsSelectable
                 deleteKeyCode={['Backspace', 'Delete']}
                 panOnScroll
-                fitView
+                fitView={!savedViewport}
                 fitViewOptions={{ padding: 0.15 }}
                 minZoom={0.05}
                 proOptions={{ hideAttribution: true }}

@@ -599,6 +599,25 @@ export const DEFAULT_SUBSCRIPTION: SubscriptionInfo = {
  *
  * Stored in `users/{uid}/flows/{flowId}`.
  */
+/**
+ * Serialisable snapshot of the flow canvas UI state.
+ *
+ * Persisted on `FlowDoc.graphState` so the graph looks exactly
+ * the same when the user reloads the page.
+ */
+export interface FlowGraphState {
+  /** IDs of resume cards whose children are expanded. */
+  expandedResumes: string[];
+  /** IDs of child nodes whose sub-items are expanded. */
+  expandedChildren: string[];
+  /** IDs of individual sub-items that are expanded. */
+  expandedSubItems: string[];
+  /** Active section filter keys (e.g. 'workExperience', 'education'). */
+  activeFilters: string[];
+  /** React Flow viewport (pan + zoom). */
+  viewport?: { x: number; y: number; zoom: number };
+}
+
 export interface FlowDoc {
   /** Unique identifier (UUID) */
   id: string;
@@ -610,6 +629,8 @@ export interface FlowDoc {
   title: string;
   /** Optional description of the flow's purpose */
   description?: string;
+  /** Persisted canvas UI state (expansions, filters, viewport). */
+  graphState?: FlowGraphState;
   /** When this flow was created (Unix ms) */
   createdAt: number;
   /** When this flow was last modified (Unix ms) */

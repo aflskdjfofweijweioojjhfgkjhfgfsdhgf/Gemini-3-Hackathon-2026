@@ -18,6 +18,7 @@ import {
     DEFAULT_SUBSCRIPTION,
     DocumentType,
     FlowDoc,
+    FlowGraphState,
     FlowIndexEntry,
     InsightSnapshot,
     LegalConsent,
@@ -1099,6 +1100,34 @@ export async function updateFlowTitle(
         return true;
     } catch (error) {
         console.error('[firestoreService] updateFlowTitle failed:', error);
+        return false;
+    }
+}
+
+/**
+ * Persists the canvas UI state (expansions, filters, viewport) for a flow.
+ *
+ * Only updates the `graphState` field — no index update needed since
+ * graph state is not displayed in the flow list.
+ *
+ * @param uid - Firebase user ID
+ * @param flowId - The flow document ID
+ * @param graphState - The serialised canvas UI state to persist
+ * @returns true if the write succeeded
+ */
+export async function updateFlowGraphState(
+    uid: string,
+    flowId: string,
+    graphState: FlowGraphState,
+): Promise<boolean> {
+    try {
+        await updateDoc(flowDoc(uid, flowId), {
+            graphState,
+            updatedAt: Date.now(),
+        });
+        return true;
+    } catch (error) {
+        console.error('[firestoreService] updateFlowGraphState failed:', error);
         return false;
     }
 }

@@ -6,9 +6,10 @@ import {
     getFlow,
     getNodeShallow,
     getResumeIndexEntries,
+    updateFlowGraphState,
     updateFlowTitle,
 } from '../services/firestoreService';
-import { FlowDoc, ResumeIndexEntry, ResumeNode } from '../types';
+import { FlowDoc, FlowGraphState, ResumeIndexEntry, ResumeNode } from '../types';
 import FlowCanvas, { getAvailableSections, SECTION_BLOCKS } from './FlowCanvas';
 
 /** Debounce delay for auto-saving the title (ms). */
@@ -82,7 +83,15 @@ const FlowPage: React.FC = () => {
                 // Auto-filter: only show section blocks that have actual data
                 const available = getAvailableSections(validNodes);
                 setAvailableSections(available);
-                setActiveFilters(new Set(available));
+
+                // Hydrate active filters from saved graphState, falling back to all-available
+                if (doc.graphState?.activeFilters?.length) {
+                    // Only keep saved filters that still exist in available sections
+                    const savedFilters = doc.graphState.activeFilters.filter(f => available.has(f));
+                    setActiveFilters(new Set(savedFilters.length ? savedFilters : available));
+                } else {
+                    setActiveFilters(new Set(available));
+                }
             } else {
                 setError('Flow not found.');
             }
@@ -113,6 +122,27 @@ const FlowPage: React.FC = () => {
 
     useEffect(() => {
         return () => { if (saveTimer.current) clearTimeout(saveTimer.current); };
+    }, []);
+
+    // ── Debounced graph-state auto-save ──────────────────────
+    /** Delay before auto-saving graph state (ms). */
+    const GRAPH_SAVE_DELAY = 1000;
+    const graphSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    const handleGraphStateChange = useCallback(
+        (state: FlowGraphState) => {
+            if (graphSaveTimer.current) clearTimeout(graphSaveTimer.current);
+            if (!currentUser || !flowId) return;
+
+            graphSaveTimer.current = setTimeout(async () => {
+                await updateFlowGraphState(currentUser.uid, flowId, state);
+            }, GRAPH_SAVE_DELAY);
+        },
+        [currentUser, flowId],
+    );
+
+    useEffect(() => {
+        return () => { if (graphSaveTimer.current) clearTimeout(graphSaveTimer.current); };
     }, []);
 
     if (loading) {
@@ -202,6 +232,8 @@ const FlowPage: React.FC = () => {
                     fullNodes={fullNodes}
                     uid={currentUser!.uid}
                     activeFilters={activeFilters}
+                    initialGraphState={flow.graphState}
+                    onGraphStateChange={handleGraphStateChange}
                 />
             </div>
         </div>
