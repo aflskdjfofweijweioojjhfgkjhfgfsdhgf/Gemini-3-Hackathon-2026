@@ -263,7 +263,7 @@ const ActivityFeed: React.FC<ActivityFeedProps> = ({
                                                 <ActiveStepFeedback />
                                             )}
                                             {step.detail && (
-                                                <p className="text-xs text-gray-500 dark:text-gray-400">
+                                                <p className="text-xs text-gray-500 dark:text-gray-400 break-all">
                                                     {step.detail}
                                                 </p>
                                             )}

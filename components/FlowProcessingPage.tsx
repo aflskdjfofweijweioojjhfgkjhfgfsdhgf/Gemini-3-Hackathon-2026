@@ -302,7 +302,12 @@ const FlowProcessingPage: React.FC = () => {
             {error && (
                 <div className="mt-6 flex items-center gap-3">
                     <button
-                        onClick={() => navigate('/flows/new', { replace: true })}
+                        onClick={() => {
+                            const resumeQuery = state?.resumeIds?.length
+                                ? `?resumes=${state.resumeIds.join(',')}`
+                                : '';
+                            navigate(`/flows/new${resumeQuery}`, { replace: true });
+                        }}
                         className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
                     >
                         <ArrowLeft className="w-4 h-4" />

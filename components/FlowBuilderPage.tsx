@@ -130,8 +130,8 @@ const FlowBuilderPage: React.FC = () => {
                     <button
                         onClick={() => setMode('url')}
                         className={`flex-1 flex items-center justify-center gap-2 px-4 py-3 text-sm font-medium transition-colors ${mode === 'url'
-                                ? 'text-gray-900 dark:text-white border-b-2 border-gray-900 dark:border-white -mb-px'
-                                : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
+                            ? 'text-gray-900 dark:text-white border-b-2 border-gray-900 dark:border-white -mb-px'
+                            : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
                             }`}
                     >
                         <Globe className="w-4 h-4" />
@@ -140,8 +140,8 @@ const FlowBuilderPage: React.FC = () => {
                     <button
                         onClick={() => setMode('paste')}
                         className={`flex-1 flex items-center justify-center gap-2 px-4 py-3 text-sm font-medium transition-colors ${mode === 'paste'
-                                ? 'text-gray-900 dark:text-white border-b-2 border-gray-900 dark:border-white -mb-px'
-                                : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
+                            ? 'text-gray-900 dark:text-white border-b-2 border-gray-900 dark:border-white -mb-px'
+                            : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
                             }`}
                     >
                         <ClipboardPaste className="w-4 h-4" />
@@ -216,6 +216,15 @@ const FlowBuilderPage: React.FC = () => {
                     <ArrowRight className="w-4 h-4" />
                 </button>
             </div>
+
+            {/* Validation hint */}
+            {!isValid && (
+                <p className="w-full max-w-lg mt-3 text-xs text-center text-amber-600 dark:text-amber-400">
+                    {mode === 'url'
+                        ? 'Enter a valid job posting URL (starting with https://) to continue.'
+                        : 'Paste at least 50 characters of job posting text to continue.'}
+                </p>
+            )}
         </div>
     );
 };

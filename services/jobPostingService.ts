@@ -337,7 +337,18 @@ export async function extractJobPosting(
 
         return Ok(parsed);
     } catch (e) {
-        return Err(e instanceof Error ? e : new Error(String(e)));
+        const msg = e instanceof Error ? e.message : String(e);
+
+        // Gemini blocks responses containing copyrighted content (RECITATION).
+        // Surface a user-friendly message that suggests paste mode instead.
+        if (msg.includes('RECITATION')) {
+            return Err(new Error(
+                'This page couldn\'t be extracted because it contains protected content. ' +
+                'Try using "Paste Text" mode instead — copy the job posting text from the page and paste it directly.'
+            ));
+        }
+
+        return Err(e instanceof Error ? e : new Error(msg));
     }
 }
 
