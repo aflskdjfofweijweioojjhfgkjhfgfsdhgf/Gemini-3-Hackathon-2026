@@ -4,19 +4,19 @@ Insights is the AI analysis engine behind authenticate.careers. It evaluates you
 
 ## Persona Framework
 
-Rather than a single generic score, Insights uses a **persona-driven approach**. Each persona represents a different stakeholder in the hiring process:
+Rather than a single generic score, Insights uses a **persona-driven approach**. Each persona evaluates your resume from a different angle:
 
-### Organization Persona
-Evaluates whether your experience aligns with the company's mission, values, and strategic direction. Looks for evidence of cultural fit and alignment with organizational goals.
+### Organization
 
-### Team Persona
-Considers how you would integrate into a team's daily workflow. Evaluates collaboration skills, technical complementarity, and communication patterns in your resume.
+Evaluates whether your experience aligns with organizational objectives, corporate culture, and strategic direction. Looks for evidence of career stability, professionalism, and fit within an enterprise environment.
 
-### Hiring Manager Persona
-Reads your resume through the lens of someone making a direct hiring decision. Focuses on role-relevant experience, impact statements, and leadership indicators.
+### Team
 
-### ATS Optimization Persona
-Simulates an Applicant Tracking System scan. Checks keyword density, formatting compatibility, section structure, and how well your resume would score in automated screening.
+Considers how you would integrate into a team's daily workflow. Evaluates collaboration skills, demonstrated impact, technical complementarity, and communication patterns in your resume.
+
+### AI Insights
+
+Provides data-driven analysis of how well your resume aligns with posted job criteria. Examines keyword alignment, structure, quantified achievements, and content optimization.
 
 ## Score Badges
 

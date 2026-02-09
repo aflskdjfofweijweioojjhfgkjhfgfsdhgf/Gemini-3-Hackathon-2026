@@ -27,9 +27,8 @@ Every time you save changes, a new version is created. The platform uses a **Git
 
 From the editor, switch to the **Insights** tab to run an AI analysis. Insights evaluates your resume from multiple professional perspectives:
 
-- **Organization** — How well does your experience align with the company's mission?
-- **Team** — Would you fit naturally into the team's workflow?
-- **Hiring Manager** — Does your resume highlight what a hiring manager is looking for?
-- **ATS Optimization** — How well does your resume perform against automated screening systems?
+- **Organization** — How well does your experience align with organizational objectives?
+- **Team** — Would your resume signal strong fit within a team's workflow and objectives?
+- **AI Insights** — How well does your resume align with common job criteria and screening practices?
 
 Each persona generates a score and detailed feedback. See the [Insights](/docs/insights) page for more detail.

@@ -378,7 +378,7 @@ export const METADATA_KEYS = {
   charCount: 'charCount',
   /** Stringified overall rubric score from the latest insight */
   latestScore: 'latestScore',
-  /** Stringified persona used for the latest insight, e.g. "hr" */
+  /** Stringified persona used for the latest insight, e.g. "corporate" */
   latestPersona: 'latestPersona',
 } as const;
 
@@ -414,7 +414,7 @@ export interface BlendOrigin {
 export interface CreatedFor {
   /** Target company or organization name */
   organization?: string;
-  /** External job posting ID (e.g. ATS requisition number) */
+  /** External job posting ID (e.g. requisition number) */
   jobPostingId?: string;
   /** ISO date string when the job posting closes */
   dateJobPostingCloses?: string;
