@@ -616,6 +616,8 @@ export interface FlowGraphState {
   activeFilters: string[];
   /** React Flow viewport (pan + zoom). */
   viewport?: { x: number; y: number; zoom: number };
+  /** User-dragged node positions that override ELK-computed layout. */
+  nodePositions?: Record<string, { x: number; y: number }>;
 }
 
 export interface FlowDoc {

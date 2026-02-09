@@ -1432,6 +1432,10 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
 
     // ── Emit graph state changes ────────────────────────────────
     const viewportRef = useRef(initialGraphState?.viewport);
+    /** Tracks user-dragged node positions (node ID → {x, y}). */
+    const nodePositionsRef = useRef<Record<string, { x: number; y: number }>>(
+        initialGraphState?.nodePositions ?? {},
+    );
 
     const emitGraphState = useCallback(() => {
         onGraphStateChange?.({
@@ -1440,6 +1444,7 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
             expandedSubItems: Array.from(expandedSubItems),
             activeFilters: Array.from(activeFilters),
             viewport: viewportRef.current,
+            nodePositions: nodePositionsRef.current,
         });
     }, [expandedResumes, expandedChildren, expandedSubItems, activeFilters, onGraphStateChange]);
 
@@ -1456,6 +1461,15 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
         emitGraphState();
     }, [emitGraphState]);
 
+    /** Called by LayoutFlow when the user drags a node. */
+    const handleNodeDragStop = useCallback((_event: React.MouseEvent, node: Node) => {
+        nodePositionsRef.current = {
+            ...nodePositionsRef.current,
+            [node.id]: { x: node.position.x, y: node.position.y },
+        };
+        emitGraphState();
+    }, [emitGraphState]);
+
     return (
         <ReactFlowProvider>
             <LayoutFlow
@@ -1464,7 +1478,9 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
                 nodeTypes={nodeTypes}
                 handleNodeClick={handleNodeClick}
                 savedViewport={savedViewportRef.current}
+                savedNodePositions={initialGraphState?.nodePositions}
                 onViewportChange={handleViewportChange}
+                onNodeDragStop={handleNodeDragStop}
             />
         </ReactFlowProvider>
     );
@@ -1480,8 +1496,10 @@ const LayoutFlow: React.FC<{
     nodeTypes: Record<string, React.ComponentType<NodeProps<Node>>>;
     handleNodeClick: (_event: React.MouseEvent, node: Node) => void;
     savedViewport?: { x: number; y: number; zoom: number };
+    savedNodePositions?: Record<string, { x: number; y: number }>;
     onViewportChange?: (vp: { x: number; y: number; zoom: number }) => void;
-}> = ({ initialNodes, initialEdges, nodeTypes, handleNodeClick, savedViewport, onViewportChange }) => {
+    onNodeDragStop?: (_event: React.MouseEvent, node: Node) => void;
+}> = ({ initialNodes, initialEdges, nodeTypes, handleNodeClick, savedViewport, savedNodePositions, onViewportChange, onNodeDragStop }) => {
     const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
     const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
     const { fitView, setViewport } = useReactFlow();
@@ -1504,11 +1522,20 @@ const LayoutFlow: React.FC<{
         onViewportChange?.(vp);
     }, [onViewportChange]);
 
-    /** Run ELK layout whenever the graph structure changes. */
+    /** Run ELK layout, then overlay any user-saved positions. */
     useLayoutEffect(() => {
         getLayoutedElements(initialNodes, initialEdges).then(
             ({ nodes: layoutedNodes, edges: layoutedEdges }) => {
-                setNodes(layoutedNodes);
+                // Apply saved node positions on top of ELK layout
+                const positioned = savedNodePositions
+                    ? layoutedNodes.map(n =>
+                        savedNodePositions[n.id]
+                            ? { ...n, position: savedNodePositions[n.id] }
+                            : n,
+                    )
+                    : layoutedNodes;
+
+                setNodes(positioned);
                 setEdges(layoutedEdges);
 
                 // Restore saved viewport on first load, otherwise fitView
@@ -1524,7 +1551,7 @@ const LayoutFlow: React.FC<{
                 });
             },
         );
-    }, [initialNodes, initialEdges, setNodes, setEdges, fitView, setViewport, savedViewport]);
+    }, [initialNodes, initialEdges, setNodes, setEdges, fitView, setViewport, savedViewport, savedNodePositions]);
 
     return (
         <div className="w-full h-full">
@@ -1538,7 +1565,8 @@ const LayoutFlow: React.FC<{
                 onConnect={onConnect}
                 onNodeClick={handleNodeClick}
                 onMoveEnd={handleMoveEnd}
-                nodesDraggable={false}
+                onNodeDragStop={onNodeDragStop}
+                nodesDraggable
                 nodesConnectable
                 elementsSelectable
                 deleteKeyCode={['Backspace', 'Delete']}
