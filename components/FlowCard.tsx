@@ -1,13 +1,17 @@
 import {
+    Briefcase,
     Clock,
     Edit3,
+    ExternalLink,
+    FileText,
     GitMerge,
+    Link2,
     Trash2,
     Zap,
 } from 'lucide-react';
 import React, { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { updateFlowTitle } from '../services/firestoreService';
+import { updateFlowCardFields, updateFlowTitle } from '../services/firestoreService';
 import { FlowIndexEntry } from '../types';
 import InlineField from './InlineField';
 
@@ -40,6 +44,13 @@ const FlowCard: React.FC<FlowCardProps> = ({ flow, onDelete }) => {
     const handleTitleSave = useCallback(
         (value: string) => {
             updateFlowTitle(flow.uid, flow.id, value);
+        },
+        [flow.uid, flow.id],
+    );
+
+    const handleFieldSave = useCallback(
+        (field: string, value: string) => {
+            updateFlowCardFields(flow.uid, flow.id, { [field]: value });
         },
         [flow.uid, flow.id],
     );
@@ -88,18 +99,71 @@ const FlowCard: React.FC<FlowCardProps> = ({ flow, onDelete }) => {
                             )}
                         </div>
 
-                        {/* Resume count */}
-                        <p className="text-sm text-gray-500 dark:text-gray-400 truncate flex items-center gap-1.5 mt-0.5">
-                            <GitMerge className="h-3.5 w-3.5" />
-                            {flow.sourceResumeCount} resume
-                            {flow.sourceResumeCount !== 1 ? 's' : ''}
-                        </p>
+                        {/* Resume titles */}
+                        {flow.resumeTitles && flow.resumeTitles.length > 0 && (
+                            <div className="flex items-start gap-1.5 mt-1">
+                                <FileText className="h-3 w-3 text-gray-400 shrink-0 mt-0.5" />
+                                <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-2">
+                                    {flow.resumeTitles.join(', ')}
+                                </p>
+                            </div>
+                        )}
 
-                        {/* Timestamp */}
-                        <p className="text-xs text-gray-400 dark:text-gray-500 flex items-center gap-1.5 mt-1">
-                            <Clock className="h-3 w-3" />
-                            {formatRelativeTime(flow.updatedAt)}
-                        </p>
+                        {/* Editable description */}
+                        <div className="mt-1">
+                            <InlineField
+                                value={flow.description || ''}
+                                placeholder="Add a description…"
+                                onSave={v => handleFieldSave('description', v)}
+                                className="text-sm text-gray-600 dark:text-gray-300"
+                            />
+                        </div>
+
+                        {/* Editable job posting title */}
+                        <div className="flex items-center gap-1.5 mt-1">
+                            <Briefcase className="h-3 w-3 text-gray-400 shrink-0" />
+                            <InlineField
+                                value={flow.jobPostingTitle || ''}
+                                placeholder="Add job posting title…"
+                                onSave={v => handleFieldSave('jobPostingTitle', v)}
+                                className="text-xs text-gray-500 dark:text-gray-400"
+                            />
+                        </div>
+
+                        {/* Editable job posting URL */}
+                        <div className="flex items-center gap-1.5 mt-1">
+                            <Link2 className="h-3 w-3 text-gray-400 shrink-0" />
+                            <InlineField
+                                value={flow.jobPostingUrl || ''}
+                                placeholder="Add job posting URL…"
+                                onSave={v => handleFieldSave('jobPostingUrl', v)}
+                                className="text-xs text-gray-500 dark:text-gray-400"
+                            />
+                            {flow.jobPostingUrl && (
+                                <a
+                                    href={flow.jobPostingUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    onClick={e => e.stopPropagation()}
+                                    className="text-indigo-500 hover:text-indigo-700 dark:hover:text-indigo-300 shrink-0"
+                                    title="Open job posting"
+                                >
+                                    <ExternalLink className="h-3 w-3" />
+                                </a>
+                            )}
+                        </div>
+
+                        {/* Resume count + timestamp */}
+                        <div className="flex items-center gap-3 mt-1.5">
+                            <p className="text-xs text-gray-400 dark:text-gray-500 flex items-center gap-1">
+                                <GitMerge className="h-3 w-3" />
+                                {flow.sourceResumeCount} resume{flow.sourceResumeCount !== 1 ? 's' : ''}
+                            </p>
+                            <p className="text-xs text-gray-400 dark:text-gray-500 flex items-center gap-1">
+                                <Clock className="h-3 w-3" />
+                                {formatRelativeTime(flow.updatedAt)}
+                            </p>
+                        </div>
                     </div>
                 </div>
             </div>

@@ -421,6 +421,7 @@ export async function updateResumeCardFields(
         resumeTitle?: string;
         description?: string;
         createdFor?: CreatedFor;
+        jobPostingTitle?: string;
     },
 ): Promise<boolean> {
     try {
@@ -444,6 +445,10 @@ export async function updateResumeCardFields(
         }
         if (fields.createdFor?.url !== undefined) {
             indexUpdate.createdForUrl = fields.createdFor.url;
+        }
+        if (fields.jobPostingTitle !== undefined) {
+            nodeUpdate['createdFor.jobPostingTitle'] = fields.jobPostingTitle;
+            indexUpdate.jobPostingTitle = fields.jobPostingTitle;
         }
 
         batch.update(indexDoc(uid, nodeId), indexUpdate);
@@ -1100,6 +1105,43 @@ export async function updateFlowTitle(
         return true;
     } catch (error) {
         console.error('[firestoreService] updateFlowTitle failed:', error);
+        return false;
+    }
+}
+
+/**
+ * Updates card-display fields on an existing flow and its index entry atomically.
+ * Accepts any combination of description, jobPostingTitle, and jobPostingUrl.
+ *
+ * @param uid - Firebase user ID
+ * @param flowId - The flow document ID
+ * @param fields - Object containing the fields to update
+ * @returns true if the write succeeded
+ */
+export async function updateFlowCardFields(
+    uid: string,
+    flowId: string,
+    fields: {
+        description?: string;
+        jobPostingTitle?: string;
+        jobPostingUrl?: string;
+    },
+): Promise<boolean> {
+    try {
+        const now = Date.now();
+        const batch = writeBatch(db);
+
+        const update: Record<string, unknown> = { updatedAt: now };
+        if (fields.description !== undefined) update.description = fields.description;
+        if (fields.jobPostingTitle !== undefined) update.jobPostingTitle = fields.jobPostingTitle;
+        if (fields.jobPostingUrl !== undefined) update.jobPostingUrl = fields.jobPostingUrl;
+
+        batch.update(flowDoc(uid, flowId), update);
+        batch.update(flowIndexDoc(uid, flowId), update);
+        await batch.commit();
+        return true;
+    } catch (error) {
+        console.error('[firestoreService] updateFlowCardFields failed:', error);
         return false;
     }
 }

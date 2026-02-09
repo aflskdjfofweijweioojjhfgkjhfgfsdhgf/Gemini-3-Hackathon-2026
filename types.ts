@@ -318,6 +318,8 @@ export interface ResumeIndexEntry {
   createdForOrg?: string;
   /** Job posting URL (from createdFor.url) */
   createdForUrl?: string;
+  /** Job posting title (from createdFor, display-only) */
+  jobPostingTitle?: string;
 }
 
 /**
@@ -631,6 +633,10 @@ export interface FlowDoc {
   title: string;
   /** Optional description of the flow's purpose */
   description?: string;
+  /** Job posting title this flow targets */
+  jobPostingTitle?: string;
+  /** Direct URL to the job posting */
+  jobPostingUrl?: string;
   /** Persisted canvas UI state (expansions, filters, viewport). */
   graphState?: FlowGraphState;
   /** When this flow was created (Unix ms) */
@@ -656,6 +662,12 @@ export interface FlowIndexEntry {
   description?: string;
   /** Number of source resumes in this flow */
   sourceResumeCount: number;
+  /** Titles of the source resumes in this flow */
+  resumeTitles?: string[];
+  /** Job posting title this flow targets */
+  jobPostingTitle?: string;
+  /** Direct URL to the job posting */
+  jobPostingUrl?: string;
   /** When this flow was created (Unix ms) */
   createdAt: number;
   /** When this flow was last modified (Unix ms) */

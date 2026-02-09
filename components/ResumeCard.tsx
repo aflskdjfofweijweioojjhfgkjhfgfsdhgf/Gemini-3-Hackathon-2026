@@ -1,10 +1,12 @@
 import {
     BarChart3,
+    Briefcase,
     Building2,
     Check,
     Clock,
     Edit3,
     ExternalLink,
+    Link2,
     Trash2,
     Zap,
 } from 'lucide-react';
@@ -80,6 +82,12 @@ const ResumeCard: React.FC<ResumeCardProps> = ({
                 updateResumeCardFields(uid, resume.id, {
                     createdFor: { organization: value },
                 });
+            } else if (field === 'jobPostingTitle') {
+                updateResumeCardFields(uid, resume.id, { jobPostingTitle: value });
+            } else if (field === 'createdForUrl') {
+                updateResumeCardFields(uid, resume.id, {
+                    createdFor: { url: value },
+                });
             }
         },
         [uid, resume.id],
@@ -112,8 +120,8 @@ const ResumeCard: React.FC<ResumeCardProps> = ({
             {onToggle && (
                 <div
                     className={`absolute top-3 right-3 z-10 flex h-6 w-6 items-center justify-center rounded-full transition-all ${isSelected
-                            ? 'bg-indigo-600 text-white scale-100'
-                            : 'bg-gray-200 dark:bg-gray-700 text-transparent scale-90 opacity-0 group-hover:opacity-100 group-hover:scale-100'
+                        ? 'bg-indigo-600 text-white scale-100'
+                        : 'bg-gray-200 dark:bg-gray-700 text-transparent scale-90 opacity-0 group-hover:opacity-100 group-hover:scale-100'
                         }`}
                 >
                     <Check className="h-3.5 w-3.5" />
@@ -162,6 +170,28 @@ const ResumeCard: React.FC<ResumeCardProps> = ({
                                 value={resume.createdForOrg || ''}
                                 placeholder="Add target company…"
                                 onSave={v => handleSave('createdForOrg', v)}
+                                className="text-xs text-gray-500 dark:text-gray-400"
+                            />
+                        </div>
+
+                        {/* Editable job posting title */}
+                        <div className="flex items-center gap-1.5 mt-1">
+                            <Briefcase className="h-3 w-3 text-gray-400 shrink-0" />
+                            <InlineField
+                                value={resume.jobPostingTitle || ''}
+                                placeholder="Add job posting title…"
+                                onSave={v => handleSave('jobPostingTitle', v)}
+                                className="text-xs text-gray-500 dark:text-gray-400"
+                            />
+                        </div>
+
+                        {/* Editable job posting URL */}
+                        <div className="flex items-center gap-1.5 mt-1">
+                            <Link2 className="h-3 w-3 text-gray-400 shrink-0" />
+                            <InlineField
+                                value={resume.createdForUrl || ''}
+                                placeholder="Add job posting URL…"
+                                onSave={v => handleSave('createdForUrl', v)}
                                 className="text-xs text-gray-500 dark:text-gray-400"
                             />
                             {resume.createdForUrl && (

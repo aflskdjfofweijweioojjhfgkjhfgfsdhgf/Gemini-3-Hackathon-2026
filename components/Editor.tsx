@@ -2,9 +2,13 @@ import {
   AlertTriangle,
   ArrowLeft,
   Building2,
+  ChevronDown,
   Download,
   Eye,
   FileText,
+  HelpCircle,
+  Image,
+  Lock,
   RefreshCw,
   Save,
   Sparkles,
@@ -12,6 +16,7 @@ import {
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useSubscription } from '../context/SubscriptionContext';
 import { onNodeChange, updateNodeDoc, updateResumeCardFields } from '../services/firestoreService';
 import { createVersion } from '../services/versionService';
 import { ResumeData, ResumeNode } from '../types';
@@ -28,10 +33,13 @@ const Editor: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { currentUser } = useAuth();
+  const { isPro } = useSubscription();
   const [resume, setResume] = useState<ResumeNode | null>(null);
   const [markdown, setMarkdown] = useState('');
   const [activeTab, setActiveTab] = useState<'preview' | 'editor'>('preview');
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [downloadOpen, setDownloadOpen] = useState(false);
+  const downloadRef = useRef<HTMLDivElement>(null);
 
   // Track whether we've done the initial markdown sync
   const initialSynced = useRef(false);
@@ -101,7 +109,33 @@ const Editor: React.FC = () => {
     document.body.appendChild(element);
     element.click();
     document.body.removeChild(element);
+    setDownloadOpen(false);
   };
+
+  /** Capture the preview panel as a PNG image and trigger download. */
+  const downloadPng = async () => {
+    const previewEl = document.getElementById('resume-preview');
+    if (!previewEl) return;
+
+    const { default: html2canvas } = await import('html2canvas');
+    const canvas = await html2canvas(previewEl, { scale: 2, useCORS: true });
+    const link = document.createElement('a');
+    link.download = `${resume?.data.person.name.replace(/\s+/g, '_')}_resume.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+    setDownloadOpen(false);
+  };
+
+  // Close download dropdown on outside click
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (downloadRef.current && !downloadRef.current.contains(e.target as HTMLElement)) {
+        setDownloadOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
 
   /** Simple markdown to HTML converter for preview. */
   const renderMarkdownPreview = (md: string): string => {
@@ -165,21 +199,57 @@ const Editor: React.FC = () => {
 
             {/* Right: Actions */}
             <div className="flex items-center gap-2 shrink-0">
-              <Link
-                to={`/resumes/${id}/insights`}
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                Insights
-              </Link>
-              <button
-                onClick={downloadMarkdown}
-                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-                title="Export Markdown"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Export</span>
-              </button>
+              {/* Insights — enabled for Pro users, locked for Basic */}
+              {isPro ? (
+                <Link
+                  to={`/resumes/${id}/insights`}
+                  className="hidden sm:inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Insights
+                </Link>
+              ) : (
+                <button
+                  disabled
+                  title="Upgrade to Pro to unlock AI Insights"
+                  className="hidden sm:inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-gray-400 dark:text-gray-500 cursor-not-allowed opacity-60"
+                >
+                  <Lock className="w-3 h-3" />
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Insights
+                </button>
+              )}
+
+              {/* Download dropdown */}
+              <div className="relative" ref={downloadRef}>
+                <button
+                  onClick={() => setDownloadOpen(!downloadOpen)}
+                  className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                  title="Download resume"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Download</span>
+                  <ChevronDown className="w-3 h-3" />
+                </button>
+                {downloadOpen && (
+                  <div className="absolute right-0 mt-1 w-44 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg py-1 z-50">
+                    <button
+                      onClick={downloadMarkdown}
+                      className="w-full flex items-center gap-2 px-3 py-2 text-xs text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                      Markdown (.md)
+                    </button>
+                    <button
+                      onClick={downloadPng}
+                      className="w-full flex items-center gap-2 px-3 py-2 text-xs text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+                    >
+                      <Image className="w-3.5 h-3.5" />
+                      Image (.png)
+                    </button>
+                  </div>
+                )}
+              </div>
               <button
                 onClick={handleSave}
                 disabled={!hasUnsavedChanges}
@@ -239,7 +309,15 @@ const Editor: React.FC = () => {
             <Eye className="w-3.5 h-3.5" /> Preview
           </button>
           <button onClick={() => setActiveTab('editor')} className={tabClass('editor')}>
-            <FileText className="w-3.5 h-3.5" /> Editor
+            <FileText className="w-3.5 h-3.5" />
+            Markdown Editor
+            <button
+              onClick={(e) => e.stopPropagation()}
+              title="Markdown is a lightweight text formatting syntax. Use # for headings, ** for bold, - for bullet points, and more."
+              className="ml-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+            >
+              <HelpCircle className="w-3 h-3" />
+            </button>
           </button>
         </div>
       </div>
@@ -250,7 +328,7 @@ const Editor: React.FC = () => {
           <div className="overflow-hidden flex-1 flex flex-col">
 
             {activeTab === 'preview' && (
-              <div className="flex-1 overflow-y-auto p-6 sm:p-8 lg:p-10 bg-white dark:bg-gray-900">
+              <div id="resume-preview" className="flex-1 overflow-y-auto p-6 sm:p-8 lg:p-10 bg-white dark:bg-gray-900">
                 <div
                   className="prose prose-sm prose-gray dark:prose-invert max-w-none"
                   dangerouslySetInnerHTML={{ __html: renderMarkdownPreview(markdown) }}
