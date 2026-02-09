@@ -399,6 +399,10 @@ interface CategoryGroupNodeData extends Record<string, unknown> {
     items: CategoryGroupItem[];
     /** ID of the parent resume (for edit/delete callbacks). */
     resumeId: string;
+    /** Item IDs whose sub-items are currently expanded. */
+    expandedSubItems: Set<string>;
+    /** Callback to toggle sub-item expansion for a given item ID. */
+    onToggleSubItem: (itemId: string) => void;
     sourceHandles: HandleItem[];
     targetHandles: HandleItem[];
 }
@@ -508,16 +512,6 @@ const SUB_ITEM_ROW_H = 26;
  */
 const CategoryGroupNode: React.FC<NodeProps<Node<CategoryGroupNodeData>>> = ({ data }) => {
     const Icon = ICON_MAP[data.sectionKey] ?? FileText;
-    const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
-
-    const toggleItem = useCallback((itemId: string) => {
-        setExpandedItems((prev) => {
-            const next = new Set(prev);
-            if (next.has(itemId)) next.delete(itemId);
-            else next.add(itemId);
-            return next;
-        });
-    }, []);
 
     return (
         <div
@@ -558,7 +552,7 @@ const CategoryGroupNode: React.FC<NodeProps<Node<CategoryGroupNodeData>>> = ({ d
             {/* ── Item rows ── */}
             <div className="divide-y divide-gray-100 dark:divide-gray-700/50">
                 {data.items.map((item, idx) => {
-                    const isItemExpanded = expandedItems.has(item.id);
+                    const isItemExpanded = data.expandedSubItems.has(item.id);
                     const hasSubItems = item.subItems.length > 0;
                     return (
                         <div key={item.id}>
@@ -566,7 +560,7 @@ const CategoryGroupNode: React.FC<NodeProps<Node<CategoryGroupNodeData>>> = ({ d
                             <div
                                 className={`group flex items-center gap-2 px-3 transition-colors ${hasSubItems ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700/40' : 'hover:bg-gray-50 dark:hover:bg-gray-700/40'}`}
                                 style={{ height: CATEGORY_ITEM_ROW_H }}
-                                onClick={hasSubItems ? () => toggleItem(item.id) : undefined}
+                                onClick={hasSubItems ? () => data.onToggleSubItem(item.id) : undefined}
                             >
                                 {/* Expand chevron or item index */}
                                 {hasSubItems ? (
@@ -1004,6 +998,8 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
     const [expandedResumes, setExpandedResumes] = useState<Set<string>>(new Set());
     /** Set of expanded child node IDs (level 1 → level 2). */
     const [expandedChildren, setExpandedChildren] = useState<Set<string>>(new Set());
+    /** Set of expanded sub-item IDs within category group nodes. */
+    const [expandedSubItems, setExpandedSubItems] = useState<Set<string>>(new Set());
 
     const toggleResumeExpand = useCallback((resumeId: string) => {
         setExpandedResumes(prev => {
@@ -1019,6 +1015,15 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
             const next = new Set(prev);
             if (next.has(childId)) next.delete(childId);
             else next.add(childId);
+            return next;
+        });
+    }, []);
+
+    const toggleSubItemExpand = useCallback((itemId: string) => {
+        setExpandedSubItems(prev => {
+            const next = new Set(prev);
+            if (next.has(itemId)) next.delete(itemId);
+            else next.add(itemId);
             return next;
         });
     }, []);
@@ -1177,7 +1182,12 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
                         label: item.label,
                         subItems: item.subItems,
                     }));
-                    const nodeHeight = CATEGORY_HEADER_H + items.length * CATEGORY_ITEM_ROW_H;
+                    // Dynamic height: account for expanded sub-items
+                    const nodeHeight = CATEGORY_HEADER_H + catItems.reduce((h, ci) => {
+                        h += CATEGORY_ITEM_ROW_H;
+                        if (expandedSubItems.has(ci.id)) h += ci.subItems.length * SUB_ITEM_ROW_H;
+                        return h;
+                    }, 0);
 
                     // Category group node
                     allNodes.push({
@@ -1191,6 +1201,8 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
                             colorText: block.color.text,
                             items: catItems,
                             resumeId: r.id,
+                            expandedSubItems,
+                            onToggleSubItem: toggleSubItemExpand,
                             sourceHandles: [{ id: `${catNodeId}-out` }],
                             targetHandles: [{ id: `${catNodeId}-in` }],
                         } satisfies CategoryGroupNodeData,
@@ -1259,7 +1271,7 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
         });
 
         return { initialNodes: allNodes, initialEdges: allEdges };
-    }, [flow, resumes, uid, expandedResumes, expandedChildren, childrenByResume, activeFilters]);
+    }, [flow, resumes, uid, expandedResumes, expandedChildren, expandedSubItems, childrenByResume, activeFilters, toggleSubItemExpand]);
 
     /** Handle clicks on both resume cards (level 0) and child nodes (level 1). */
     const handleNodeClick = useCallback((_event: React.MouseEvent, node: Node) => {
