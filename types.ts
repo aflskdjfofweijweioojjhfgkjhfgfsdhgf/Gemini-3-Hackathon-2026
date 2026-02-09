@@ -637,6 +637,14 @@ export interface FlowDoc {
   jobPostingTitle?: string;
   /** Direct URL to the job posting */
   jobPostingUrl?: string;
+  /** The raw sanitized text extracted from the job posting (Step 0 output). */
+  jobPostingRawText?: string;
+  /** Structured job posting data parsed into resume-compatible blocks (Step 1 output). */
+  jobPostingStructured?: Record<string, unknown>;
+  /** Processing pipeline status for the job posting. */
+  jobPostingStatus?: 'idle' | 'extracting' | 'parsing' | 'done' | 'error';
+  /** Error message if jobPostingStatus is 'error'. */
+  jobPostingError?: string;
   /** Persisted canvas UI state (expansions, filters, viewport). */
   graphState?: FlowGraphState;
   /** When this flow was created (Unix ms) */

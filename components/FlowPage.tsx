@@ -9,8 +9,9 @@ import {
     updateFlowGraphState,
     updateFlowTitle,
 } from '../services/firestoreService';
+import { StructuredJobPostingResponse } from '../services/jobPostingService';
 import { FlowDoc, FlowGraphState, ResumeIndexEntry, ResumeNode } from '../types';
-import FlowCanvas, { getAvailableSections, SECTION_BLOCKS } from './FlowCanvas';
+import FlowCanvas, { getAvailableSections, getJobPostingSections, SECTION_BLOCKS } from './FlowCanvas';
 
 /** Debounce delay for auto-saving the title (ms). */
 const SAVE_DELAY = 800;
@@ -85,6 +86,14 @@ const FlowPage: React.FC = () => {
 
                 // Auto-filter: only show section blocks that have actual data
                 const available = getAvailableSections(validNodes);
+
+                // Merge in sections from job posting data (if present)
+                const jpStructured = doc.jobPostingStructured as unknown as StructuredJobPostingResponse | undefined;
+                if (jpStructured) {
+                    const jpSections = getJobPostingSections(jpStructured);
+                    jpSections.forEach(s => available.add(s));
+                }
+
                 setAvailableSections(available);
 
                 // Hydrate active filters from saved graphState, falling back to all-available
@@ -260,6 +269,7 @@ const FlowPage: React.FC = () => {
                     fullNodes={fullNodes}
                     uid={currentUser!.uid}
                     activeFilters={activeFilters}
+                    jobPostingStructured={flow.jobPostingStructured as unknown as import('../services/jobPostingService').StructuredJobPostingResponse | undefined}
                     initialGraphState={flow.graphState}
                     onGraphStateChange={handleGraphStateChange}
                     onResetLayoutRef={resetLayoutRef}

@@ -6,9 +6,21 @@ service cloud.firestore {
     // Helper functions
     // ──────────────────────────────────────────────────────────
 
-    /// Returns true if the caller is authenticated.
+    /// Allowlist of permitted UIDs. Only these users can access
+    /// any Firestore data. Add the judge/reviewer UID here before
+    /// the hackathon submission.
+    function isAllowedUser() {
+      return request.auth != null
+        && request.auth.uid in [
+          'neqPGLhvL7fVPbxr2RkDowGKGkD3'
+          // Add judge UID here before submission:
+          // 'JUDGE_UID_HERE'
+        ];
+    }
+
+    /// Returns true if the caller is authenticated AND on the allowlist.
     function isSignedIn() {
-      return request.auth != null;
+      return isAllowedUser();
     }
 
     /// Returns true if the caller's UID matches the path parameter.

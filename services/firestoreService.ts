@@ -1063,6 +1063,58 @@ export async function createFlow(flow: FlowDoc): Promise<boolean> {
 }
 
 /**
+ * Updates job posting pipeline fields on an existing flow document.
+ *
+ * Called by FlowProcessingPage as the extraction/parsing pipeline progresses.
+ * Updates the main flow doc and the index entry's display fields atomically.
+ *
+ * @param uid - Firebase user ID
+ * @param flowId - The flow document ID
+ * @param fields - Partial FlowDoc fields related to job posting processing
+ * @returns true if the write succeeded
+ */
+export async function updateFlowJobPosting(
+    uid: string,
+    flowId: string,
+    fields: {
+        jobPostingRawText?: string;
+        jobPostingStructured?: Record<string, unknown>;
+        jobPostingStatus?: 'idle' | 'extracting' | 'parsing' | 'done' | 'error';
+        jobPostingError?: string;
+        jobPostingTitle?: string;
+        jobPostingUrl?: string;
+    },
+): Promise<boolean> {
+    try {
+        const now = Date.now();
+        const batch = writeBatch(db);
+
+        // Build the update payload — only include defined fields
+        const update: Record<string, unknown> = { updatedAt: now };
+        if (fields.jobPostingRawText !== undefined) update.jobPostingRawText = fields.jobPostingRawText;
+        if (fields.jobPostingStructured !== undefined) update.jobPostingStructured = fields.jobPostingStructured;
+        if (fields.jobPostingStatus !== undefined) update.jobPostingStatus = fields.jobPostingStatus;
+        if (fields.jobPostingError !== undefined) update.jobPostingError = fields.jobPostingError;
+        if (fields.jobPostingTitle !== undefined) update.jobPostingTitle = fields.jobPostingTitle;
+        if (fields.jobPostingUrl !== undefined) update.jobPostingUrl = fields.jobPostingUrl;
+
+        batch.update(flowDoc(uid, flowId), update);
+
+        // Also update index entry display fields if present
+        const indexUpdate: Record<string, unknown> = { updatedAt: now };
+        if (fields.jobPostingTitle !== undefined) indexUpdate.jobPostingTitle = fields.jobPostingTitle;
+        if (fields.jobPostingUrl !== undefined) indexUpdate.jobPostingUrl = fields.jobPostingUrl;
+        batch.update(flowIndexDoc(uid, flowId), indexUpdate);
+
+        await batch.commit();
+        return true;
+    } catch (error) {
+        console.error('[firestoreService] updateFlowJobPosting failed:', error);
+        return false;
+    }
+}
+
+/**
  * Reads a single flow document from Firestore.
  *
  * @param uid - Firebase user ID

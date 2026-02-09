@@ -5,7 +5,9 @@ import AuthPage from './components/AuthPage';
 import ConsentFlowPage from './components/ConsentFlowPage';
 import CookiePolicyPage from './components/CookiePolicyPage';
 import Editor from './components/Editor';
+import FlowBuilderPage from './components/FlowBuilderPage';
 import FlowPage from './components/FlowPage';
+import FlowProcessingPage from './components/FlowProcessingPage';
 import FlowsPage from './components/FlowsPage';
 import HomePage from './components/HomePage';
 import InsightsListPage from './components/InsightsListPage';
@@ -192,7 +194,31 @@ const App: React.FC = () => {
                 }
               />
 
-              {/* Flow page — receives selected resume IDs */}
+              {/* Flow creation: Builder → Processing → Detail */}
+              <Route
+                path="/flows/new"
+                element={
+                  <RequireAuth>
+                    <RequireLegalConsent>
+                      <SidebarLayout>
+                        <FlowBuilderPage />
+                      </SidebarLayout>
+                    </RequireLegalConsent>
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/flows/processing"
+                element={
+                  <RequireAuth>
+                    <RequireLegalConsent>
+                      <SidebarLayout>
+                        <FlowProcessingPage />
+                      </SidebarLayout>
+                    </RequireLegalConsent>
+                  </RequireAuth>
+                }
+              />
               <Route
                 path="/resumes/flow/:flowId"
                 element={

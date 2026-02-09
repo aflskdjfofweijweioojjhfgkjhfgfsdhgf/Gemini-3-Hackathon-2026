@@ -1,21 +1,18 @@
 import {
   Archive,
   GitMerge,
-  Loader2,
   Plus,
   X,
 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { v4 as uuidv4 } from 'uuid';
 import { useAuth } from '../context/AuthContext';
 import { useSubscription } from '../context/SubscriptionContext';
 import {
-  createFlow,
   deleteNode,
-  onIndexChange,
+  onIndexChange
 } from '../services/firestoreService';
-import { FlowDoc, ResumeIndexEntry } from '../types';
+import { ResumeIndexEntry } from '../types';
 import ConfirmDialog from './ConfirmDialog';
 import ResumeCard from './ResumeCard';
 
@@ -35,7 +32,7 @@ const ResumeList: React.FC = () => {
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [creatingFlow, setCreatingFlow] = useState(false);
+
   const navigate = useNavigate();
 
   const toggleSelection = (id: string) => {
@@ -49,25 +46,11 @@ const ResumeList: React.FC = () => {
 
   const handleCreateFlow = async () => {
     if (!currentUser || selectedIds.size === 0) return;
-    setCreatingFlow(true);
 
-    const flowId = uuidv4();
-    const flow: FlowDoc = {
-      id: flowId,
-      uid: currentUser.uid,
-      sourceResumeIds: Array.from(selectedIds),
-      title: `Flow — ${selectedIds.size} resume${selectedIds.size !== 1 ? 's' : ''}`,
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-    };
-
-    const ok = await createFlow(flow);
-    setCreatingFlow(false);
-
-    if (ok) {
-      setSelectedIds(new Set());
-      navigate(`/resumes/flow/${flowId}`);
-    }
+    // Navigate to the Flow Builder page with selected resume IDs
+    const resumeParam = Array.from(selectedIds).join(',');
+    setSelectedIds(new Set());
+    navigate(`/flows/new?resumes=${resumeParam}`);
   };
 
   const uid = currentUser?.uid;
@@ -144,14 +127,9 @@ const ResumeList: React.FC = () => {
                 </button>
                 <button
                   onClick={handleCreateFlow}
-                  disabled={creatingFlow}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors"
                 >
-                  {creatingFlow ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <GitMerge className="h-3.5 w-3.5" />
-                  )}
+                  <GitMerge className="h-3.5 w-3.5" />
                   Create Flow
                 </button>
               </div>

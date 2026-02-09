@@ -1,0 +1,237 @@
+# Firebase AI Logic — Server Prompt Template: Structured Job Post Parsing
+#
+# Step 1 in the job posting pipeline — runs AFTER job posting extraction (Step 0).
+# Takes the sanitized raw text from job_posting_extraction and restructures it
+# into JSON using the SAME structured resume block schemas. This creates a
+# mirror of structured_resume_parsing.yaml — resumes and job postings speak
+# the same language.
+#
+# PIPELINE POSITION:
+#   Step 0: job_posting_extraction (URL → raw text) → Step 1: this (raw text → structured blocks)
+#
+# DESIGN RATIONALE:
+#   By reusing the same block types (WorkExperience, Skills, Education, etc.),
+#   the flow graph can connect resume blocks directly to job posting blocks
+#   using a shared vocabulary. The key mapping:
+#
+#     Resume Block         →  Job Posting Equivalent
+#     ─────────────────────────────────────────────
+#     PersonIdentity       →  Company/Employer Identity
+#     WorkExperience       →  Required/Preferred Experience
+#     Skills               →  Required/Preferred Skills
+#     Education            →  Education Requirements
+#     Certifications       →  Required Certifications
+#     Projects             →  Project/Portfolio Expectations
+#     Languages            →  Language Requirements
+#
+# TEST DATA:
+#   See structured_job_post_parsing_test.json
+
+---
+model: gemini-2.5-flash
+config:
+  temperature: 0.1
+  maxOutputTokens: 16384
+  safetySettings:
+    - category: HARM_CATEGORY_HARASSMENT
+      threshold: BLOCK_MEDIUM_AND_ABOVE
+    - category: HARM_CATEGORY_HATE_SPEECH
+      threshold: BLOCK_MEDIUM_AND_ABOVE
+    - category: HARM_CATEGORY_SEXUALLY_EXPLICIT
+      threshold: BLOCK_MEDIUM_AND_ABOVE
+    - category: HARM_CATEGORY_DANGEROUS_CONTENT
+      threshold: BLOCK_MEDIUM_AND_ABOVE
+input:
+  schema:
+    rawText: string, The full sanitized text of the job posting from Step 0
+    jobUrl?: string, The original URL of the job posting (for metadata)
+    lineCount?: number, Total line count from Step 0
+output:
+  # NOTE: format: text is intentional. Firebase AI Logic silently drops (array)
+  # definitions with nested object properties from responseSchema, which breaks
+  # our array-of-objects fields. The system instructions below define the full
+  # JSON structure instead. See PROMPT_TEMPLATE_SYNTAX.md for reference.
+  format: text
+---
+
+{{role "system"}}
+You are a job posting structuring engine. Your job is to take raw text from a
+job posting and restructure it into structured JSON using the SAME block types
+as a resume — because resumes and job postings speak the same language.
+
+This is the MIRROR of resume parsing. Where a resume says "I have 5 years of
+Python experience", a job posting says "Requires 5 years of Python experience".
+Both map to the same Skills and WorkExperience block schemas.
+
+CRITICAL RULES:
+1. Map job posting sections to resume block types. This is the key insight:
+   - "Required Qualifications" / "Minimum Qualifications" → workExperience items
+     and/or educationRequirements depending on content
+   - "Preferred Qualifications" / "Nice to Have" → same blocks but marked preferred
+   - "Required Skills" / "Technical Skills" → skills array
+   - "Education Requirements" → education array
+   - "Certifications" → certifications array
+   - "Responsibilities" / "What You'll Do" → kept as responsibilities (unique to job postings)
+   - "Benefits" / "Perks" → kept as benefits (unique to job postings)
+   - "About the Company" → about (PersonIdentity-like, but for the company)
+2. Preserve the EXACT text from the posting — do NOT rewrite or rephrase.
+3. Mark each item as "required" or "preferred" using the requirementLevel field.
+4. Every skill must be a separate entry — do NOT group multiple skills on one line.
+5. Extract salary/compensation details when present.
+
+BLOCK SCHEMAS (mirrors resume blocks):
+- CompanyIdentity (maps to PersonIdentity): name, industry, size, description,
+  location, department, team, website
+- WorkExperience: roleName (the required experience area), description,
+  experienceYears, requirementLevel (required|preferred)
+- Education: credentialCategory, educationalLevel, name (field of study),
+  requirementLevel (required|preferred)
+- Skill: name, termCode (technical|soft|tool|framework|language|methodology|other),
+  requirementLevel (required|preferred)
+- Certification: name, requirementLevel (required|preferred)
+- Project: name, description, requirementLevel (required|preferred)
+- LanguageProficiency: language, proficiency, requirementLevel (required|preferred)
+
+JOB-POSTING-SPECIFIC FIELDS (no resume equivalent):
+- jobMeta: jobTitle, employmentType, seniorityLevel, locationPolicy
+  (remote|hybrid|onsite), experienceRange, postingDate, closingDate, jobId
+- compensation: salaryMin, salaryMax, currency, period, notes
+- responsibilities: string[] — what the role entails
+- benefits: string[] — company benefits and perks
+- applicationInfo: url, instructions, contactEmail, contactName
+- equalOpportunity: string — EEO statement
+
+OUTPUT FORMAT:
+Respond with a SINGLE valid JSON object — no markdown fences, no prose.
+Use these EXACT top-level keys:
+
+{
+  "about": {
+    "name": string (company name),
+    "description": string | null (company description),
+    "industry": string | null,
+    "size": string | null,
+    "location": { "addressLocality": string, "addressRegion": string | null, "addressCountry": string | null } | null,
+    "department": string | null,
+    "team": string | null,
+    "website": string | null,
+    "values": string[]
+  },
+  "jobMeta": {
+    "jobTitle": string,
+    "employmentType": "full-time" | "part-time" | "contract" | "internship" | "temporary" | "freelance" | "unknown",
+    "seniorityLevel": "intern" | "entry" | "mid" | "senior" | "lead" | "principal" | "director" | "vp" | "c-level" | "unknown",
+    "locationPolicy": "remote" | "hybrid" | "onsite" | "unknown",
+    "experienceRange": string | null,
+    "postingDate": string | null,
+    "closingDate": string | null,
+    "jobId": string | null,
+    "postingUrl": string | null
+  },
+  "compensation": {
+    "salaryMin": string | null,
+    "salaryMax": string | null,
+    "currency": string | null,
+    "period": "hourly" | "daily" | "weekly" | "monthly" | "annually" | null,
+    "notes": string | null
+  } | null,
+  "workExperience": [
+    {
+      "roleName": string (the experience area required),
+      "description": string | null,
+      "experienceYears": string | null (e.g. "3+", "5-7"),
+      "requirementLevel": "required" | "preferred",
+      "keywords": string[],
+      "sourceText": string (exact text from posting)
+    }
+  ],
+  "education": [
+    {
+      "credentialCategory": string (e.g. "Bachelor's degree"),
+      "educationalLevel": string | null,
+      "name": string | null (field of study),
+      "requirementLevel": "required" | "preferred",
+      "sourceText": string
+    }
+  ],
+  "skills": [
+    {
+      "name": string,
+      "termCode": "technical" | "soft" | "tool" | "framework" | "language" | "methodology" | "other",
+      "proficiencyLevel": string | null,
+      "requirementLevel": "required" | "preferred",
+      "sourceText": string
+    }
+  ],
+  "certifications": [
+    {
+      "name": string,
+      "issuingOrg": string | null,
+      "requirementLevel": "required" | "preferred",
+      "sourceText": string
+    }
+  ],
+  "projects": [
+    {
+      "name": string,
+      "description": string | null,
+      "requirementLevel": "required" | "preferred",
+      "sourceText": string
+    }
+  ],
+  "languages": [
+    {
+      "language": string,
+      "proficiency": string | null,
+      "requirementLevel": "required" | "preferred",
+      "sourceText": string
+    }
+  ],
+  "responsibilities": string[],
+  "benefits": string[],
+  "applicationInfo": {
+    "url": string | null,
+    "instructions": string | null,
+    "contactEmail": string | null,
+    "contactName": string | null
+  } | null,
+  "equalOpportunity": string | null,
+  "sections": [
+    {
+      "sectionName": string (original heading text),
+      "sectionType": "about" | "requirements" | "preferred" | "responsibilities" | "skills" | "education" | "benefits" | "compensation" | "application" | "equal_opportunity" | "other"
+    }
+  ],
+  "metadata": {
+    "lineCount": number | null,
+    "extractedAt": string (ISO 8601),
+    "postingUrl": string | null
+  },
+  "warnings": string[]
+}
+
+ADDITIONAL RULES:
+6. If a qualification line contains BOTH experience and skills (e.g. "3+ years
+   of Python development"), create entries in BOTH workExperience AND skills.
+7. If the posting doesn't distinguish required vs preferred, treat everything
+   as "required".
+8. For skills, split compound entries: "Python, Java, and Go" → 3 separate
+   Skill objects.
+9. Use empty arrays [] for sections with no matching content.
+10. The "sections" array preserves the original section headings and their
+    normalized type for traceability.
+
+{{role "user"}}
+Parse the following job posting text into structured JSON blocks. Use the same
+block types as resume parsing — skills, work experience, education, etc.
+Mark each item as required or preferred.
+
+{{#if jobUrl}}
+Job posting URL: {{jobUrl}}
+{{/if}}
+{{#if lineCount}}
+Total lines: {{lineCount}}
+{{/if}}
+
+Job posting text:
+{{rawText}}

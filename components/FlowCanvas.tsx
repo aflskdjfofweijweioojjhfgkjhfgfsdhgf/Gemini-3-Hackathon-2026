@@ -25,6 +25,7 @@ import {
     Award,
     BookOpen,
     Briefcase,
+    Building2,
     ChevronDown,
     ChevronRight,
     FileText,
@@ -40,9 +41,10 @@ import {
     User,
     Wrench,
     X,
-    Zap,
+    Zap
 } from 'lucide-react';
 import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { StructuredJobPostingResponse } from '../services/jobPostingService';
 import { FlowDoc, FlowGraphState, ResumeIndexEntry, ResumeNode as ResumeNodeType } from '../types';
 import ResumeCard from './ResumeCard';
 
@@ -69,6 +71,16 @@ const CATEGORY_GROUP_W = 360;
 const CATEGORY_ITEM_ROW_H = 32;
 /** Header height for the category label. */
 const CATEGORY_HEADER_H = 44;
+/** Width of the job posting card terminal node. */
+const JOB_CARD_W = 320;
+/** Height of the job posting card terminal node. */
+const JOB_CARD_H = 160;
+/** Width of job posting category group nodes. */
+const JOB_CAT_GROUP_W = 340;
+/** Per-item row height inside a job category group node. */
+const JOB_CAT_ITEM_ROW_H = 28;
+/** Header height for the job category label. */
+const JOB_CAT_HEADER_H = 40;
 
 // ── ELK layout engine ────────────────────────────────────
 
@@ -341,6 +353,118 @@ export function getAvailableSections(nodes: ResumeNodeType[]): Set<string> {
     return available;
 }
 
+// ── Helpers to extract children from StructuredJobPostingResponse ───
+
+/**
+ * Child item extracted from a structured job posting.
+ * Uses the same section keys as resume children so section groups
+ * can serve as the bridge between both sides of the graph.
+ */
+interface JobPostingChildItem {
+    /** Unique ID for this item. */
+    id: string;
+    /** Section key matching SECTION_BLOCKS (e.g. 'skills', 'workExperience'). */
+    sectionKey: string;
+    /** Display label for the item. */
+    label: string;
+    /** Whether the requirement is 'required' or 'preferred'. */
+    requirementLevel?: 'required' | 'preferred';
+}
+
+/**
+ * Extracts displayable child items from a StructuredJobPostingResponse,
+ * grouped by the same section keys used in resume children.
+ *
+ * This is the mirror of `extractChildren` for resumes — it produces
+ * items that can connect to the same section group nodes in the center.
+ */
+function extractJobPostingChildren(
+    structured: StructuredJobPostingResponse,
+): JobPostingChildItem[] {
+    const children: JobPostingChildItem[] = [];
+
+    // Work Experience requirements
+    structured.workExperience?.forEach((exp, i) => {
+        children.push({
+            id: `jp-exp-${i}`,
+            sectionKey: 'workExperience',
+            label: exp.roleName || exp.sourceText?.slice(0, 60) || `Experience ${i + 1}`,
+            requirementLevel: exp.requirementLevel,
+        });
+    });
+
+    // Skills
+    structured.skills?.forEach((skill, i) => {
+        children.push({
+            id: `jp-skill-${i}`,
+            sectionKey: 'skills',
+            label: skill.name,
+            requirementLevel: skill.requirementLevel,
+        });
+    });
+
+    // Education
+    structured.education?.forEach((edu, i) => {
+        children.push({
+            id: `jp-edu-${i}`,
+            sectionKey: 'education',
+            label: edu.name
+                ? `${edu.credentialCategory} in ${edu.name}`
+                : edu.credentialCategory || edu.sourceText?.slice(0, 60) || `Education ${i + 1}`,
+            requirementLevel: edu.requirementLevel,
+        });
+    });
+
+    // Certifications
+    structured.certifications?.forEach((cert, i) => {
+        children.push({
+            id: `jp-cert-${i}`,
+            sectionKey: 'certifications',
+            label: cert.name,
+            requirementLevel: cert.requirementLevel,
+        });
+    });
+
+    // Projects
+    structured.projects?.forEach((proj, i) => {
+        children.push({
+            id: `jp-proj-${i}`,
+            sectionKey: 'projects',
+            label: proj.name,
+            requirementLevel: proj.requirementLevel,
+        });
+    });
+
+    // Languages
+    structured.languages?.forEach((lang, i) => {
+        children.push({
+            id: `jp-lang-${i}`,
+            sectionKey: 'languages',
+            label: lang.proficiency
+                ? `${lang.language} (${lang.proficiency})`
+                : lang.language,
+            requirementLevel: lang.requirementLevel,
+        });
+    });
+
+    return children;
+}
+
+/**
+ * Returns the set of section keys that have data in the structured
+ * job posting response. Used alongside `getAvailableSections` to
+ * ensure section groups are created for job-posting-only sections too.
+ */
+export function getJobPostingSections(
+    structured: StructuredJobPostingResponse | null | undefined,
+): Set<string> {
+    if (!structured) return new Set();
+    const children = extractJobPostingChildren(structured);
+    const keys = new Set<string>();
+    children.forEach(c => keys.add(c.sectionKey));
+    return keys;
+}
+
 // ── Handle item type for dynamic port-based handles ─────────
 
 /**
@@ -444,6 +568,46 @@ interface SectionPlaceholderData extends Record<string, unknown> {
 interface StructuredResumeData extends Record<string, unknown> {
     sectionCount: number;
     activeFilters: string[];
+    sourceHandles: HandleItem[];
+    targetHandles: HandleItem[];
+}
+
+/** Data carried by the job posting terminal card node. */
+interface JobPostingCardData extends Record<string, unknown> {
+    /** Job title from the parsed posting. */
+    jobTitle: string;
+    /** Company name from the parsed posting. */
+    company: string;
+    /** Location string if available. */
+    location?: string;
+    /** Number of section categories connected. */
+    sectionCount: number;
+    sourceHandles: HandleItem[];
+    targetHandles: HandleItem[];
+}
+
+/** Data for individual rows in a job category group node. */
+interface JobCategoryGroupItem {
+    /** Unique item ID. */
+    id: string;
+    /** Display label. */
+    label: string;
+    /** Whether this is 'required' or 'preferred'. */
+    requirementLevel?: 'required' | 'preferred';
+}
+
+/** Data carried by a job posting category group node. */
+interface JobCategoryGroupNodeData extends Record<string, unknown> {
+    /** Section key (e.g. 'skills', 'workExperience'). */
+    sectionKey: string;
+    /** Section display label. */
+    label: string;
+    /** Color classes for background. */
+    colorBg: string;
+    /** Color classes for text. */
+    colorText: string;
+    /** Items in this category. */
+    items: JobCategoryGroupItem[];
     sourceHandles: HandleItem[];
     targetHandles: HandleItem[];
 }
@@ -1000,6 +1164,122 @@ const StructuredResumeNode: React.FC<NodeProps<Node<StructuredResumeData>>> = ({
     );
 };
 
+// ── JobPostingCardNode (right terminal) ─────────────────────
+
+/**
+ * Right-side terminal node representing the parsed job posting.
+ * Mirrors StructuredResumeNode on the left but uses teal/cyan theming
+ * and displays the job title and company name.
+ */
+const JobPostingCardNode: React.FC<NodeProps<Node<JobPostingCardData>>> = ({ data }) => {
+    return (
+        <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-teal-200 dark:border-teal-700 bg-teal-50/90 dark:bg-teal-950/60 shadow-lg px-6 py-6 backdrop-blur-sm"
+            style={{ width: JOB_CARD_W }}
+        >
+            {(data.targetHandles ?? []).map((h) => (
+                <Handle
+                    key={h.id}
+                    id={h.id}
+                    type="target"
+                    position={Position.Left}
+                    className="!w-2.5 !h-2.5 !bg-teal-400 !border-2 !border-teal-300 dark:!border-teal-600"
+                    style={h.y != null ? { top: h.y } : undefined}
+                />
+            ))}
+            <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-teal-100 dark:bg-teal-800/60 text-teal-600 dark:text-teal-300">
+                <Building2 className="h-7 w-7" />
+            </div>
+            <p className="text-sm font-semibold text-gray-900 dark:text-white text-center leading-tight max-w-[280px]">
+                {data.jobTitle}
+            </p>
+            <p className="text-xs text-teal-600 dark:text-teal-400 font-medium">
+                {data.company}
+            </p>
+            {data.location && (
+                <p className="text-[10px] text-gray-500 dark:text-gray-400">
+                    {data.location}
+                </p>
+            )}
+            <p className="text-[10px] text-teal-500 dark:text-teal-500 font-medium mt-1">
+                {data.sectionCount} requirement categor{data.sectionCount !== 1 ? 'ies' : 'y'}
+            </p>
+        </div>
+    );
+};
+
+// ── JobCategoryGroupNode ────────────────────────────────────
+
+/**
+ * Groups job posting requirement items by section (e.g. all required skills).
+ * Mirrors CategoryGroupNode on the resume side but uses teal theming
+ * and shows required/preferred badges on each item.
+ */
+const JobCategoryGroupNode: React.FC<NodeProps<Node<JobCategoryGroupNodeData>>> = ({ data }) => {
+    const Icon = ICON_MAP[data.sectionKey] ?? FileText;
+
+    return (
+        <div
+            className="rounded-xl border-2 border-teal-200/80 dark:border-teal-700/60 bg-white/80 dark:bg-gray-800/60 backdrop-blur-sm shadow-md"
+            style={{ width: JOB_CAT_GROUP_W }}
+        >
+            {(data.targetHandles ?? []).map((h) => (
+                <Handle
+                    key={h.id}
+                    id={h.id}
+                    type="target"
+                    position={Position.Left}
+                    className="!w-2.5 !h-2.5 !bg-teal-300 dark:!bg-teal-600 !border-2 !border-teal-200 dark:!border-teal-700"
+                    style={h.y != null ? { top: h.y } : undefined}
+                />
+            ))}
+            {/* Header */}
+            <div className="flex items-center gap-2 px-3 py-2 border-b border-teal-100 dark:border-teal-800/40">
+                <div className={`flex h-5 w-5 items-center justify-center rounded ${data.colorBg}`}>
+                    <Icon className={`h-3 w-3 ${data.colorText}`} />
+                </div>
+                <span className="text-xs font-semibold text-gray-700 dark:text-gray-200 truncate">
+                    {data.label}
+                </span>
+                <span className="text-[9px] font-medium text-teal-500 dark:text-teal-400 ml-auto shrink-0">
+                    {data.items.length} item{data.items.length !== 1 ? 's' : ''}
+                </span>
+            </div>
+            {/* Items */}
+            <div className="px-3 py-1.5 flex flex-col gap-0.5">
+                {data.items.map((item) => (
+                    <div
+                        key={item.id}
+                        className="flex items-center gap-2 text-[11px] text-gray-600 dark:text-gray-300"
+                        style={{ height: JOB_CAT_ITEM_ROW_H }}
+                    >
+                        <span className={`inline-block w-1.5 h-1.5 rounded-full shrink-0 ${item.requirementLevel === 'required'
+                            ? 'bg-rose-400 dark:bg-rose-500'
+                            : 'bg-amber-400 dark:bg-amber-500'
+                            }`} />
+                        <span className="truncate flex-1">{item.label}</span>
+                        <span className={`text-[8px] font-semibold uppercase tracking-wider shrink-0 px-1.5 py-0.5 rounded ${item.requirementLevel === 'required'
+                            ? 'text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-900/30'
+                            : 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/30'
+                            }`}>
+                            {item.requirementLevel ?? 'req'}
+                        </span>
+                    </div>
+                ))}
+            </div>
+            {(data.sourceHandles ?? []).map((h) => (
+                <Handle
+                    key={h.id}
+                    id={h.id}
+                    type="source"
+                    position={Position.Right}
+                    className="!w-2.5 !h-2.5 !bg-teal-300 dark:!bg-teal-600 !border-2 !border-teal-200 dark:!border-teal-700"
+                    style={h.y != null ? { top: h.y } : undefined}
+                />
+            ))}
+        </div>
+    );
+};
+
 // ── Node type registry ──────────────────────────────────────
 const nodeTypes = {
     flowRoot: FlowRootNode,
@@ -1010,6 +1290,8 @@ const nodeTypes = {
     sectionGroup: SectionGroupNode,
     sectionPlaceholder: SectionPlaceholderNode,
     structuredResume: StructuredResumeNode,
+    jobPostingCard: JobPostingCardNode,
+    jobCategoryGroup: JobCategoryGroupNode,
 };
 
 // ── DeletableEdge (custom bezier edge with delete button) ───
@@ -1090,6 +1372,8 @@ export interface FlowCanvasProps {
     uid: string;
     /** Currently active section type filter keys. */
     activeFilters: Set<string>;
+    /** Parsed structured job posting data (from AI pipeline). */
+    jobPostingStructured?: StructuredJobPostingResponse | null;
     /** Persisted graph UI state to hydrate on mount. */
     initialGraphState?: FlowGraphState;
     /** Called whenever the graph UI state changes so it can be saved. */
@@ -1111,7 +1395,7 @@ export interface FlowCanvasProps {
  * ELK's layered algorithm (direction: RIGHT) automatically computes optimal
  * positions for all nodes based on the edge graph.
  */
-const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, activeFilters, initialGraphState, onGraphStateChange, onResetLayoutRef }) => {
+const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, activeFilters, jobPostingStructured, initialGraphState, onGraphStateChange, onResetLayoutRef }) => {
     const [resetKey, setResetKey] = useState(0);
     /** Set of expanded resume card IDs (level 0 → level 1). */
     const [expandedResumes, setExpandedResumes] = useState<Set<string>>(
@@ -1409,6 +1693,106 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
             height: STRUCTURED_RESUME_H,
         });
 
+        // ── Layer 5–6: Job posting nodes (right side of section blocks) ──
+        if (jobPostingStructured) {
+            const jpChildren = extractJobPostingChildren(jobPostingStructured);
+            // Group children by sectionKey
+            const jpBySectionKey = new Map<string, JobPostingChildItem[]>();
+            jpChildren.forEach(c => {
+                if (!activeFilters.has(c.sectionKey)) return;
+                const arr = jpBySectionKey.get(c.sectionKey) ?? [];
+                arr.push(c);
+                jpBySectionKey.set(c.sectionKey, arr);
+            });
+
+            const jpSectionKeys = Array.from(jpBySectionKey.keys());
+
+            // Layer 5: Job category group nodes (one per section that has data)
+            jpSectionKeys.forEach(sectionKey => {
+                const block = SECTION_BLOCKS.find(b => b.key === sectionKey);
+                if (!block) return;
+
+                const items = jpBySectionKey.get(sectionKey) ?? [];
+                const catNodeId = `jp-cat-${sectionKey}`;
+                const nodeHeight = JOB_CAT_HEADER_H + items.length * JOB_CAT_ITEM_ROW_H + 12;
+
+                allNodes.push({
+                    id: catNodeId,
+                    type: 'jobCategoryGroup',
+                    position: { x: 0, y: 0 },
+                    data: {
+                        sectionKey,
+                        label: block.label,
+                        colorBg: block.color.bg,
+                        colorText: block.color.text,
+                        items: items.map(c => ({
+                            id: c.id,
+                            label: c.label,
+                            requirementLevel: c.requirementLevel,
+                        })),
+                        sourceHandles: [{ id: `${catNodeId}-out` }],
+                        targetHandles: [{ id: `${catNodeId}-in` }],
+                    } satisfies JobCategoryGroupNodeData,
+                    draggable: true,
+                    selectable: true,
+                    width: JOB_CAT_GROUP_W,
+                    height: nodeHeight,
+                });
+
+                // Section group → job category group edge
+                const sectionGroupId = `section-group-${sectionKey}`;
+                allEdges.push({
+                    id: `edge-sec-jp-${sectionKey}`,
+                    source: sectionGroupId,
+                    sourceHandle: `${sectionGroupId}-out`,
+                    target: catNodeId,
+                    targetHandle: `${catNodeId}-in`,
+                    type: 'default',
+                    style: { stroke: '#5eead4', strokeWidth: 1.5 },
+                });
+
+                // Job category group → job posting card edge
+                allEdges.push({
+                    id: `edge-jpcat-jpcard-${sectionKey}`,
+                    source: catNodeId,
+                    sourceHandle: `${catNodeId}-out`,
+                    target: 'job-posting-card',
+                    targetHandle: `jp-in-${sectionKey}`,
+                    type: 'default',
+                    style: { stroke: '#2dd4bf', strokeWidth: 1.5 },
+                });
+            });
+
+            // Layer 6: Job posting card (right terminal)
+            const jpTargetHandles: HandleItem[] = jpSectionKeys.map(key => ({
+                id: `jp-in-${key}`,
+            }));
+
+            // Build location string from the structured about block
+            const loc = jobPostingStructured.about?.location;
+            const locationStr = loc
+                ? [loc.addressLocality, loc.addressRegion, loc.addressCountry].filter(Boolean).join(', ')
+                : undefined;
+
+            allNodes.push({
+                id: 'job-posting-card',
+                type: 'jobPostingCard',
+                position: { x: 0, y: 0 },
+                data: {
+                    jobTitle: jobPostingStructured.jobMeta?.jobTitle ?? 'Job Posting',
+                    company: jobPostingStructured.about?.name ?? 'Unknown Company',
+                    location: locationStr,
+                    sectionCount: jpSectionKeys.length,
+                    sourceHandles: [],
+                    targetHandles: jpTargetHandles,
+                } satisfies JobPostingCardData,
+                draggable: true,
+                selectable: true,
+                width: JOB_CARD_W,
+                height: JOB_CARD_H,
+            });
+        }
+
         // Handle arrays are now defined inline on each node above.
         // No post-processing needed — edges reference the semantic handle IDs directly.
 
@@ -1419,10 +1803,11 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
             resumeToSectionEdges: allEdges.filter(e => e.id.startsWith('edge-resume-sec-')).length,
             childToSectionEdges: allEdges.filter(e => e.id.startsWith('edge-child-sec-')).length,
             resumeChildEdges: allEdges.filter(e => e.id.startsWith('edge-rc-')).length,
+            jpCategoryGroups: allEdges.filter(e => e.id.startsWith('edge-sec-jp-')).length,
         });
 
         return { initialNodes: allNodes, initialEdges: allEdges };
-    }, [flow, resumes, uid, expandedResumes, expandedChildren, expandedSubItems, childrenByResume, activeFilters, toggleSubItemExpand]);
+    }, [flow, resumes, uid, expandedResumes, expandedChildren, expandedSubItems, childrenByResume, activeFilters, jobPostingStructured, toggleSubItemExpand]);
 
     /** Handle clicks on both resume cards (level 0) and child nodes (level 1). */
     const handleNodeClick = useCallback((_event: React.MouseEvent, node: Node) => {
