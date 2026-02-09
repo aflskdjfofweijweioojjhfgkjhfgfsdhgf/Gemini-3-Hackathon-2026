@@ -491,28 +491,42 @@ const ResumeCardNode: React.FC<NodeProps<Node<ResumeNodeData>>> = ({ data }) => 
                 style={h.y != null ? { top: h.y } : undefined}
             />
         ))}
-        {(data.sourceHandles ?? []).map((h) => (
-            <Handle
-                key={h.id}
-                id={h.id}
-                type="source"
-                position={Position.Right}
-                className="!w-3 !h-3 !bg-gray-400 !border-2 !border-gray-300 dark:!border-gray-600"
-                style={h.y != null ? { top: h.y } : undefined}
-            />
-        ))}
         <ResumeCard resume={data.resume} uid={data.uid} />
-        {/* Expand/collapse toggle — only if there are children to show */}
-        {data.childCount > 0 && (
-            <button
-                className="absolute -bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-md text-xs font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors z-10 cursor-pointer"
-            >
-                {data.expanded ? (
-                    <><ChevronDown className="h-3 w-3" /> {data.childCount} items</>
-                ) : (
-                    <><ChevronRight className="h-3 w-3" /> {data.childCount} items</>
-                )}
-            </button>
+        {/* Right-side expand/collapse handle-button */}
+        {data.childCount > 0 ? (
+            <div className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 z-10">
+                <button
+                    className="flex items-center gap-1 pl-2 pr-2.5 py-1 rounded-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-md text-xs font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                    {data.expanded ? (
+                        <ChevronDown className="h-3 w-3" />
+                    ) : (
+                        <ChevronRight className="h-3 w-3" />
+                    )}
+                    <span>{data.childCount}</span>
+                </button>
+                {(data.sourceHandles ?? []).map((h) => (
+                    <Handle
+                        key={h.id}
+                        id={h.id}
+                        type="source"
+                        position={Position.Right}
+                        className="!w-3 !h-3 !bg-transparent !border-0"
+                        style={{ top: '50%', right: 0 }}
+                    />
+                ))}
+            </div>
+        ) : (
+            (data.sourceHandles ?? []).map((h) => (
+                <Handle
+                    key={h.id}
+                    id={h.id}
+                    type="source"
+                    position={Position.Right}
+                    className="!w-3 !h-3 !bg-gray-400 !border-2 !border-gray-300 dark:!border-gray-600"
+                    style={h.y != null ? { top: h.y } : undefined}
+                />
+            ))
         )}
     </div>
 );
