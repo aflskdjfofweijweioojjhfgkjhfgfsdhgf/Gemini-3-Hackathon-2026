@@ -6,10 +6,13 @@ import {
     getFlow,
     getNodeShallow,
     getResumeIndexEntries,
+    saveNode,
     updateFlowGraphState,
     updateFlowTitle,
 } from '../services/firestoreService';
 import { StructuredJobPostingResponse } from '../services/jobPostingService';
+import { optimizeResume } from '../services/optimizerService';
+import { mapStructuredToResumeData } from '../services/resumeMapper';
 import { FlowDoc, FlowGraphState, ResumeIndexEntry, ResumeNode } from '../types';
 import FlowCanvas, { getAvailableSections, getJobPostingSections, SECTION_BLOCKS } from './FlowCanvas';
 
@@ -154,8 +157,92 @@ const FlowPage: React.FC = () => {
     /** Save on back-button click. */
     const handleBack = useCallback(() => {
         saveGraphState();
-        navigate('/resumes');
+        navigate('/flows');
     }, [saveGraphState, navigate]);
+
+    /**
+     * Callback passed to FlowCanvas's optimizer node.
+     * Calls the AI optimizer service, maps the result to ResumeData,
+     * persists as a new root-level ResumeNode, and returns the result
+     * for the optimizer node UI to transition to 'done'.
+     */
+    const handleOptimize = useCallback(async (): Promise<{
+        resumeId: string;
+        resumeTitle: string;
+        sectionCount: number;
+    } | null> => {
+        if (!currentUser || !flow) return null;
+
+        const jpStructured = flow.jobPostingStructured as unknown as StructuredJobPostingResponse | undefined;
+        if (!jpStructured) return null;
+
+        // Collect resume data from full nodes as JSON-serializable objects
+        const resumeDataBlocks = fullNodes.map(n => n.data as unknown as Record<string, unknown>);
+        if (resumeDataBlocks.length === 0) return null;
+
+        // Call the AI optimizer service
+        const result = await optimizeResume(resumeDataBlocks, jpStructured);
+        if (!result.ok) {
+            throw result.error;
+        }
+
+        const optimized = result.value;
+
+        // Map StructuredResumeResponse → ResumeData for persistence
+        const resumeData = mapStructuredToResumeData(optimized);
+        const now = Date.now();
+        const nodeId = resumeData.id;
+
+        // Compute section count for the result node display
+        const sectionCount =
+            (optimized.workExperience?.length ? 1 : 0) +
+            (optimized.education?.length ? 1 : 0) +
+            (optimized.skills?.length ? 1 : 0) +
+            (optimized.certifications?.length ? 1 : 0) +
+            (optimized.projects?.length ? 1 : 0) +
+            (optimized.volunteering?.length ? 1 : 0) +
+            (optimized.awards?.length ? 1 : 0);
+
+        const jobTitle = jpStructured.jobMeta?.jobTitle ?? 'Target Role';
+        const company = jpStructured.about?.name ?? '';
+        const resumeTitle = `Optimized for ${jobTitle}${company ? ` at ${company}` : ''}`;
+
+        // Create the new ResumeNode (root-level, no parent)
+        const newNode: ResumeNode = {
+            id: nodeId,
+            uid: currentUser.uid,
+            parentId: null,
+            rootId: nodeId,
+            branchName: 'main',
+            description: `ATS-optimized resume generated for "${jobTitle}" at "${company}" from ${fullNodes.length} source resume(s).`,
+            resumeTitle,
+            data: resumeData,
+            markdown: '',
+            metadata: {
+                source: 'optimizer',
+                flowId: flow.id,
+                generatedAt: new Date(now).toISOString(),
+            },
+            createdFor: {
+                organization: company,
+                url: flow.jobPostingUrl ?? '',
+            },
+            currentVersion: 0,
+            versions: [],
+            feedback: [],
+            insights: [],
+            createdAt: now,
+            updatedAt: now,
+        };
+
+        // Persist to Firestore
+        const saved = await saveNode(newNode);
+        if (!saved) throw new Error('Failed to save optimized resume to Firestore');
+
+        console.log(`[FlowPage] Optimized resume saved: ${nodeId} — "${resumeTitle}"`);
+
+        return { resumeId: nodeId, resumeTitle, sectionCount };
+    }, [currentUser, flow, fullNodes]);
 
     /** Save on browser tab close / reload. */
     useEffect(() => {
@@ -182,10 +269,10 @@ const FlowPage: React.FC = () => {
             <div className="max-w-3xl mx-auto px-4 py-16 text-center">
                 <p className="text-gray-500 dark:text-gray-400">{error ?? 'Something went wrong.'}</p>
                 <button
-                    onClick={() => navigate('/resumes')}
+                    onClick={() => navigate('/flows')}
                     className="mt-4 text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
                 >
-                    ← Back to Resumes
+                    ← Back to Flows
                 </button>
             </div>
         );
@@ -273,6 +360,7 @@ const FlowPage: React.FC = () => {
                     initialGraphState={flow.graphState}
                     onGraphStateChange={handleGraphStateChange}
                     onResetLayoutRef={resetLayoutRef}
+                    onOptimize={handleOptimize}
                 />
             </div>
         </div>

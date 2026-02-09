@@ -6,7 +6,7 @@
 
 I'm Métis — an Indigenous people of Canada — and part of a community that remains underrepresented in the tech industry. That experience has shaped how I think about hiring, access, and the ways people are seen (or not seen) by the systems they pass through.
 
-Resumes are interesting. They ask you to compress years of learning, growth, and expertise into a page or two — and then hand that compression to software that reads it with no context at all. An **ATS (Applicant Tracking System)** scores candidates using keyword matching and pattern recognition before a human ever looks at the document. It's possible for someone with deep expertise to be filtered out simply because they described their work differently than expected.
+Resumes are interesting. They ask you to compress years of learning, growth, and expertise into a page or two — and then hand that compression to software that reads it with no context at all. Automated screening tools score candidates using keyword matching and pattern recognition before a human ever looks at the document. It's possible for someone with deep expertise to be filtered out simply because they described their work differently than expected.
 
 With AI entering the hiring pipeline, that dynamic seems to be shifting further. Some organizations are training models on candidate profiles that may not reflect real people — composites built from idealized keyword sets. It's worth wondering what that means for the candidates who are real.
 
@@ -24,9 +24,9 @@ The platform attempts to **authenticate** — not fabricate — a user's credent
 ### Key Features
 
 - **Resume Parsing** — Upload a PDF or paste text. Gemini converts it into clean, editable Markdown.
-- **Persona-Driven AI Analysis** — Feedback from multiple professional perspectives (organization, team,  hiring manager, ATS optimization), powered by Gemini via Firebase AI Logic server prompt templates.
+- **Persona-Driven AI Analysis** — Feedback from multiple professional perspectives (Organization, Team, and AI Insights), powered by Gemini via Firebase AI Logic server prompt templates.
 - **Node-Based Flow Engine** — A React Flow-powered graphing canvas that visualizes how a resume maps to a specific job posting — matches, gaps, and areas worth exploring.
-- **ATS Optimization** — Structured job posting parsing that identifies keyword alignment and generates tailored suggestions.
+- **AI-Powered Alignment Insights** — Structured job posting parsing that identifies keyword alignment and generates tailored suggestions based on how the resume aligns with the posted job criteria.
 - **Version History** — A Git-inspired branching system that tracks every iteration of a resume with full version control.
 
 ## How I Built It
@@ -52,7 +52,7 @@ The architecture uses a **Git-inspired DAG (Directed Acyclic Graph)** for resume
 
 ## Challenges
 
-- **ATS Data Modeling**: Job postings are messy and inconsistent. Coaxing Gemini into reliably extracting structured data from them took significant prompt iteration.
+- **Job Posting Data Modeling**: Job postings are messy and inconsistent. Coaxing Gemini into reliably extracting structured data from them took significant prompt iteration.
 - **Graph Layout**: Getting the node-based flow canvas to render clearly — without overlapping edges — meant spending time with the ELK.js layout algorithm, tuning port constraints, layer spacing, and node ordering.
 - **Firestore Security Rules**: Balancing granular, field-level security (preventing subscription tier escalation) while still allowing seamless profile creation on first sign-in.
 - **Three-Day Timeline**: Scoping a production-grade application within a hackathon window meant making thoughtful tradeoffs between depth and breadth.

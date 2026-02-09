@@ -28,15 +28,18 @@ import {
     Building2,
     ChevronDown,
     ChevronRight,
+    ExternalLink,
     FileText,
     GitMerge,
     Globe,
     GraduationCap,
     Heart,
     Languages,
+    Loader2,
     Mail,
     Pencil,
     Share2,
+    Sparkles,
     Trash2,
     User,
     Wrench,
@@ -81,6 +84,14 @@ const JOB_CAT_GROUP_W = 340;
 const JOB_CAT_ITEM_ROW_H = 28;
 /** Header height for the job category label. */
 const JOB_CAT_HEADER_H = 40;
+/** Width of the optimizer CTA node. */
+const OPTIMIZER_NODE_W = 300;
+/** Height of the optimizer CTA node. */
+const OPTIMIZER_NODE_H = 200;
+/** Width of the generated resume result node. */
+const GENERATED_RESUME_W = 300;
+/** Height of the generated resume result node. */
+const GENERATED_RESUME_H = 140;
 
 // ── ELK layout engine ────────────────────────────────────
 
@@ -608,6 +619,35 @@ interface JobCategoryGroupNodeData extends Record<string, unknown> {
     colorText: string;
     /** Items in this category. */
     items: JobCategoryGroupItem[];
+    sourceHandles: HandleItem[];
+    targetHandles: HandleItem[];
+}
+
+/** Current processing status of the optimizer node. */
+type OptimizerStatus = 'idle' | 'generating' | 'done' | 'error';
+
+/** Data carried by the optimizer CTA node. */
+interface OptimizerNodeData extends Record<string, unknown> {
+    /** Current status of the optimizer. */
+    status: OptimizerStatus;
+    /** Error message if status is 'error'. */
+    errorMessage?: string;
+    /** Callback to trigger the optimization. */
+    onGenerate: () => void;
+    /** ID of the generated resume (set when status is 'done'). */
+    generatedResumeId?: string;
+    sourceHandles: HandleItem[];
+    targetHandles: HandleItem[];
+}
+
+/** Data carried by the generated resume result node. */
+interface GeneratedResumeNodeData extends Record<string, unknown> {
+    /** Title of the generated resume. */
+    resumeTitle: string;
+    /** Number of sections in the generated resume. */
+    sectionCount: number;
+    /** Resume ID to link to. */
+    resumeId: string;
     sourceHandles: HandleItem[];
     targetHandles: HandleItem[];
 }
@@ -1160,6 +1200,16 @@ const StructuredResumeNode: React.FC<NodeProps<Node<StructuredResumeData>>> = ({
             <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
                 {data.sectionCount} section{data.sectionCount !== 1 ? 's' : ''}
             </p>
+            {(data.sourceHandles ?? []).map((h) => (
+                <Handle
+                    key={h.id}
+                    id={h.id}
+                    type="source"
+                    position={Position.Right}
+                    className="!w-2.5 !h-2.5 !bg-emerald-400 !border-2 !border-emerald-300 dark:!border-emerald-600"
+                    style={h.y != null ? { top: h.y } : undefined}
+                />
+            ))}
         </div>
     );
 };
@@ -1168,12 +1218,12 @@ const StructuredResumeNode: React.FC<NodeProps<Node<StructuredResumeData>>> = ({
 
 /**
  * Right-side terminal node representing the parsed job posting.
- * Mirrors StructuredResumeNode on the left but uses teal/cyan theming
+ * Mirrors StructuredResumeNode on the left but uses violet/purple theming
  * and displays the job title and company name.
  */
 const JobPostingCardNode: React.FC<NodeProps<Node<JobPostingCardData>>> = ({ data }) => {
     return (
-        <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-teal-200 dark:border-teal-700 bg-teal-50/90 dark:bg-teal-950/60 shadow-lg px-6 py-6 backdrop-blur-sm"
+        <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-violet-200 dark:border-violet-700 bg-violet-50/90 dark:bg-violet-950/60 shadow-lg px-6 py-6 backdrop-blur-sm"
             style={{ width: JOB_CARD_W }}
         >
             {(data.targetHandles ?? []).map((h) => (
@@ -1182,17 +1232,17 @@ const JobPostingCardNode: React.FC<NodeProps<Node<JobPostingCardData>>> = ({ dat
                     id={h.id}
                     type="target"
                     position={Position.Left}
-                    className="!w-2.5 !h-2.5 !bg-teal-400 !border-2 !border-teal-300 dark:!border-teal-600"
+                    className="!w-2.5 !h-2.5 !bg-violet-400 !border-2 !border-violet-300 dark:!border-violet-600"
                     style={h.y != null ? { top: h.y } : undefined}
                 />
             ))}
-            <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-teal-100 dark:bg-teal-800/60 text-teal-600 dark:text-teal-300">
+            <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-violet-100 dark:bg-violet-800/60 text-violet-600 dark:text-violet-300">
                 <Building2 className="h-7 w-7" />
             </div>
             <p className="text-sm font-semibold text-gray-900 dark:text-white text-center leading-tight max-w-[280px]">
                 {data.jobTitle}
             </p>
-            <p className="text-xs text-teal-600 dark:text-teal-400 font-medium">
+            <p className="text-xs text-violet-600 dark:text-violet-400 font-medium">
                 {data.company}
             </p>
             {data.location && (
@@ -1200,9 +1250,19 @@ const JobPostingCardNode: React.FC<NodeProps<Node<JobPostingCardData>>> = ({ dat
                     {data.location}
                 </p>
             )}
-            <p className="text-[10px] text-teal-500 dark:text-teal-500 font-medium mt-1">
+            <p className="text-[10px] text-violet-500 dark:text-violet-500 font-medium mt-1">
                 {data.sectionCount} requirement categor{data.sectionCount !== 1 ? 'ies' : 'y'}
             </p>
+            {(data.sourceHandles ?? []).map((h) => (
+                <Handle
+                    key={h.id}
+                    id={h.id}
+                    type="source"
+                    position={Position.Right}
+                    className="!w-2.5 !h-2.5 !bg-violet-400 !border-2 !border-violet-300 dark:!border-violet-600"
+                    style={h.y != null ? { top: h.y } : undefined}
+                />
+            ))}
         </div>
     );
 };
@@ -1211,7 +1271,7 @@ const JobPostingCardNode: React.FC<NodeProps<Node<JobPostingCardData>>> = ({ dat
 
 /**
  * Groups job posting requirement items by section (e.g. all required skills).
- * Mirrors CategoryGroupNode on the resume side but uses teal theming
+ * Mirrors CategoryGroupNode on the resume side but uses violet/purple theming
  * and shows required/preferred badges on each item.
  */
 const JobCategoryGroupNode: React.FC<NodeProps<Node<JobCategoryGroupNodeData>>> = ({ data }) => {
@@ -1219,7 +1279,7 @@ const JobCategoryGroupNode: React.FC<NodeProps<Node<JobCategoryGroupNodeData>>> 
 
     return (
         <div
-            className="rounded-xl border-2 border-teal-200/80 dark:border-teal-700/60 bg-white/80 dark:bg-gray-800/60 backdrop-blur-sm shadow-md"
+            className="rounded-xl border-2 border-violet-200/80 dark:border-violet-700/60 bg-white/80 dark:bg-gray-800/60 backdrop-blur-sm shadow-md"
             style={{ width: JOB_CAT_GROUP_W }}
         >
             {(data.targetHandles ?? []).map((h) => (
@@ -1228,19 +1288,19 @@ const JobCategoryGroupNode: React.FC<NodeProps<Node<JobCategoryGroupNodeData>>> 
                     id={h.id}
                     type="target"
                     position={Position.Left}
-                    className="!w-2.5 !h-2.5 !bg-teal-300 dark:!bg-teal-600 !border-2 !border-teal-200 dark:!border-teal-700"
+                    className="!w-2.5 !h-2.5 !bg-violet-300 dark:!bg-violet-600 !border-2 !border-violet-200 dark:!border-violet-700"
                     style={h.y != null ? { top: h.y } : undefined}
                 />
             ))}
             {/* Header */}
-            <div className="flex items-center gap-2 px-3 py-2 border-b border-teal-100 dark:border-teal-800/40">
+            <div className="flex items-center gap-2 px-3 py-2 border-b border-violet-100 dark:border-violet-800/40">
                 <div className={`flex h-5 w-5 items-center justify-center rounded ${data.colorBg}`}>
                     <Icon className={`h-3 w-3 ${data.colorText}`} />
                 </div>
                 <span className="text-xs font-semibold text-gray-700 dark:text-gray-200 truncate">
                     {data.label}
                 </span>
-                <span className="text-[9px] font-medium text-teal-500 dark:text-teal-400 ml-auto shrink-0">
+                <span className="text-[9px] font-medium text-violet-500 dark:text-violet-400 ml-auto shrink-0">
                     {data.items.length} item{data.items.length !== 1 ? 's' : ''}
                 </span>
             </div>
@@ -1272,10 +1332,157 @@ const JobCategoryGroupNode: React.FC<NodeProps<Node<JobCategoryGroupNodeData>>> 
                     id={h.id}
                     type="source"
                     position={Position.Right}
-                    className="!w-2.5 !h-2.5 !bg-teal-300 dark:!bg-teal-600 !border-2 !border-teal-200 dark:!border-teal-700"
+                    className="!w-2.5 !h-2.5 !bg-violet-300 dark:!bg-violet-600 !border-2 !border-violet-200 dark:!border-violet-700"
                     style={h.y != null ? { top: h.y } : undefined}
                 />
             ))}
+        </div>
+    );
+};
+
+// ── OptimizerNode (CTA node for triggering resume optimization) ─
+
+/**
+ * Call-to-action node that triggers AI resume optimization.
+ * Connects to both the structured resume and job posting card,
+ * displaying a "Generate" button and progress/result state.
+ */
+const OptimizerNode: React.FC<NodeProps<Node<OptimizerNodeData>>> = ({ data }) => {
+    const statusConfig = {
+        idle: {
+            label: 'Generate Optimized Resume',
+            sublabel: 'Combine your experience with job requirements',
+            canClick: true,
+        },
+        generating: {
+            label: 'Optimizing...',
+            sublabel: 'Analyzing requirements and matching skills',
+            canClick: false,
+        },
+        done: {
+            label: 'Resume Generated!',
+            sublabel: 'Your optimized resume is ready',
+            canClick: false,
+        },
+        error: {
+            label: 'Generation Failed',
+            sublabel: data.errorMessage ?? 'Something went wrong',
+            canClick: true,
+        },
+    };
+    const cfg = statusConfig[data.status];
+
+    return (
+        <div
+            className={`flex flex-col items-center gap-3 rounded-2xl border-2 shadow-lg px-6 py-6 backdrop-blur-sm transition-all duration-300 ${data.status === 'done'
+                ? 'border-green-300 dark:border-green-700 bg-green-50/90 dark:bg-green-950/60'
+                : data.status === 'error'
+                    ? 'border-red-300 dark:border-red-700 bg-red-50/90 dark:bg-red-950/60'
+                    : 'border-purple-300 dark:border-purple-700 bg-gradient-to-br from-purple-50/90 to-violet-50/90 dark:from-purple-950/60 dark:to-violet-950/60'
+                }`}
+            style={{ width: OPTIMIZER_NODE_W }}
+        >
+            {(data.targetHandles ?? []).map((h) => (
+                <Handle
+                    key={h.id}
+                    id={h.id}
+                    type="target"
+                    position={Position.Left}
+                    className="!w-2.5 !h-2.5 !bg-purple-400 !border-2 !border-purple-300 dark:!border-purple-600"
+                    style={h.y != null ? { top: h.y } : undefined}
+                />
+            ))}
+
+            {/* Icon */}
+            <div className={`flex h-14 w-14 items-center justify-center rounded-xl transition-colors ${data.status === 'done'
+                ? 'bg-green-100 dark:bg-green-800/60 text-green-600 dark:text-green-300'
+                : data.status === 'error'
+                    ? 'bg-red-100 dark:bg-red-800/60 text-red-600 dark:text-red-300'
+                    : 'bg-purple-100 dark:bg-purple-800/60 text-purple-600 dark:text-purple-300'
+                }`}>
+                {data.status === 'generating'
+                    ? <Loader2 className="h-7 w-7 animate-spin" />
+                    : <Sparkles className="h-7 w-7" />}
+            </div>
+
+            {/* Label */}
+            <p className="text-sm font-semibold text-gray-900 dark:text-white text-center">
+                {cfg.label}
+            </p>
+            <p className={`text-xs font-medium text-center ${data.status === 'done'
+                ? 'text-green-600 dark:text-green-400'
+                : data.status === 'error'
+                    ? 'text-red-600 dark:text-red-400'
+                    : 'text-purple-600 dark:text-purple-400'
+                }`}>
+                {cfg.sublabel}
+            </p>
+
+            {/* CTA Button */}
+            {cfg.canClick && (
+                <button
+                    onClick={data.onGenerate}
+                    className={`mt-1 px-4 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${data.status === 'error'
+                        ? 'bg-red-600 hover:bg-red-700 text-white'
+                        : 'bg-purple-600 hover:bg-purple-700 text-white shadow-md hover:shadow-lg'
+                        }`}
+                >
+                    {data.status === 'error' ? '↻ Retry' : '✨ Generate'}
+                </button>
+            )}
+
+            {(data.sourceHandles ?? []).map((h) => (
+                <Handle
+                    key={h.id}
+                    id={h.id}
+                    type="source"
+                    position={Position.Right}
+                    className="!w-2.5 !h-2.5 !bg-purple-400 !border-2 !border-purple-300 dark:!border-purple-600"
+                    style={h.y != null ? { top: h.y } : undefined}
+                />
+            ))}
+        </div>
+    );
+};
+
+// ── GeneratedResumeNode (animated result node) ──────────────
+
+/**
+ * Result node that appears after the optimizer completes successfully.
+ * Animates in with a fade + scale effect and links to the generated resume.
+ */
+const GeneratedResumeNode: React.FC<NodeProps<Node<GeneratedResumeNodeData>>> = ({ data }) => {
+    return (
+        <div
+            className="flex flex-col items-center gap-3 rounded-2xl border-2 border-green-200 dark:border-green-700 bg-green-50/90 dark:bg-green-950/60 shadow-lg px-6 py-5 backdrop-blur-sm animate-in fade-in zoom-in-95 duration-500"
+            style={{ width: GENERATED_RESUME_W }}
+        >
+            {(data.targetHandles ?? []).map((h) => (
+                <Handle
+                    key={h.id}
+                    id={h.id}
+                    type="target"
+                    position={Position.Left}
+                    className="!w-2.5 !h-2.5 !bg-green-400 !border-2 !border-green-300 dark:!border-green-600"
+                    style={h.y != null ? { top: h.y } : undefined}
+                />
+            ))}
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-green-100 dark:bg-green-800/60 text-green-600 dark:text-green-300">
+                <FileText className="h-6 w-6" />
+            </div>
+            <p className="text-sm font-semibold text-gray-900 dark:text-white text-center leading-tight max-w-[260px]">
+                {data.resumeTitle}
+            </p>
+            <p className="text-[10px] text-green-600 dark:text-green-400 font-medium">
+                {data.sectionCount} section{data.sectionCount !== 1 ? 's' : ''} • Optimized
+            </p>
+            <a
+                href={`/resumes/${data.resumeId}`}
+                className="inline-flex items-center gap-1 text-xs text-green-700 dark:text-green-300 hover:underline font-medium"
+            >
+                <ExternalLink className="h-3 w-3" />
+                View Resume
+            </a>
         </div>
     );
 };
@@ -1292,6 +1499,8 @@ const nodeTypes = {
     structuredResume: StructuredResumeNode,
     jobPostingCard: JobPostingCardNode,
     jobCategoryGroup: JobCategoryGroupNode,
+    optimizerNode: OptimizerNode,
+    generatedResume: GeneratedResumeNode,
 };
 
 // ── DeletableEdge (custom bezier edge with delete button) ───
@@ -1380,6 +1589,8 @@ export interface FlowCanvasProps {
     onGraphStateChange?: (state: FlowGraphState) => void;
     /** Ref that will be populated with a reset-layout callback the parent can invoke. */
     onResetLayoutRef?: React.MutableRefObject<(() => void) | null>;
+    /** Callback to trigger AI resume optimization. Returns the generated resume ID on success. */
+    onOptimize?: () => Promise<{ resumeId: string; resumeTitle: string; sectionCount: number } | null>;
 }
 
 /**
@@ -1395,7 +1606,7 @@ export interface FlowCanvasProps {
  * ELK's layered algorithm (direction: RIGHT) automatically computes optimal
  * positions for all nodes based on the edge graph.
  */
-const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, activeFilters, jobPostingStructured, initialGraphState, onGraphStateChange, onResetLayoutRef }) => {
+const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, activeFilters, jobPostingStructured, initialGraphState, onGraphStateChange, onResetLayoutRef, onOptimize }) => {
     const [resetKey, setResetKey] = useState(0);
     /** Set of expanded resume card IDs (level 0 → level 1). */
     const [expandedResumes, setExpandedResumes] = useState<Set<string>>(
@@ -1412,6 +1623,39 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
 
     /** Ref to the saved viewport so LayoutFlow can restore instead of fitView. */
     const savedViewportRef = useRef(initialGraphState?.viewport);
+
+    /** Optimizer node state: tracks generation status and result. */
+    const [optimizerState, setOptimizerState] = useState<{
+        status: OptimizerStatus;
+        errorMessage?: string;
+        generatedResumeId?: string;
+        generatedResumeTitle?: string;
+        generatedResumeSectionCount?: number;
+    }>({ status: 'idle' });
+
+    /** Trigger the optimization callback and manage optimizer node state. */
+    const handleOptimize = useCallback(async () => {
+        if (!onOptimize) return;
+        setOptimizerState({ status: 'generating' });
+        try {
+            const result = await onOptimize();
+            if (result) {
+                setOptimizerState({
+                    status: 'done',
+                    generatedResumeId: result.resumeId,
+                    generatedResumeTitle: result.resumeTitle,
+                    generatedResumeSectionCount: result.sectionCount,
+                });
+            } else {
+                setOptimizerState({ status: 'error', errorMessage: 'Optimization returned no result' });
+            }
+        } catch (e) {
+            setOptimizerState({
+                status: 'error',
+                errorMessage: e instanceof Error ? e.message : 'Unknown error',
+            });
+        }
+    }, [onOptimize]);
 
     const toggleResumeExpand = useCallback((resumeId: string) => {
         setExpandedResumes(prev => {
@@ -1684,7 +1928,9 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
             data: {
                 sectionCount: filteredBlocks.length,
                 activeFilters: activeFilterArr,
-                sourceHandles: [],
+                sourceHandles: (jobPostingStructured && onOptimize)
+                    ? [{ id: 'structured-resume-out' }]
+                    : [],
                 targetHandles: structuredTargetHandles,
             },
             draggable: true,
@@ -1748,7 +1994,7 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
                     target: catNodeId,
                     targetHandle: `${catNodeId}-in`,
                     type: 'default',
-                    style: { stroke: '#5eead4', strokeWidth: 1.5 },
+                    style: { stroke: '#c4b5fd', strokeWidth: 1.5 },
                 });
 
                 // Job category group → job posting card edge
@@ -1759,7 +2005,7 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
                     target: 'job-posting-card',
                     targetHandle: `jp-in-${sectionKey}`,
                     type: 'default',
-                    style: { stroke: '#2dd4bf', strokeWidth: 1.5 },
+                    style: { stroke: '#a78bfa', strokeWidth: 1.5 },
                 });
             });
 
@@ -1783,7 +2029,7 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
                     company: jobPostingStructured.about?.name ?? 'Unknown Company',
                     location: locationStr,
                     sectionCount: jpSectionKeys.length,
-                    sourceHandles: [],
+                    sourceHandles: (onOptimize) ? [{ id: 'jp-out' }] : [],
                     targetHandles: jpTargetHandles,
                 } satisfies JobPostingCardData,
                 draggable: true,
@@ -1791,6 +2037,83 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
                 width: JOB_CARD_W,
                 height: JOB_CARD_H,
             });
+        }
+
+        // ── Layer 7: Optimizer node (appears when both structured resume and job posting exist) ──
+        if (jobPostingStructured && onOptimize) {
+            allNodes.push({
+                id: 'optimizer-node',
+                type: 'optimizerNode',
+                position: { x: 0, y: 0 },
+                data: {
+                    status: optimizerState.status,
+                    errorMessage: optimizerState.errorMessage,
+                    onGenerate: handleOptimize,
+                    generatedResumeId: optimizerState.generatedResumeId,
+                    sourceHandles: optimizerState.status === 'done' ? [{ id: 'optimizer-out' }] : [],
+                    targetHandles: [
+                        { id: 'optimizer-in-resume' },
+                        { id: 'optimizer-in-job' },
+                    ],
+                } satisfies OptimizerNodeData,
+                draggable: true,
+                selectable: true,
+                width: OPTIMIZER_NODE_W,
+                height: OPTIMIZER_NODE_H,
+            });
+
+            // Structured resume → optimizer edge
+            allEdges.push({
+                id: 'edge-resume-optimizer',
+                source: 'structured-resume',
+                sourceHandle: 'structured-resume-out',
+                target: 'optimizer-node',
+                targetHandle: 'optimizer-in-resume',
+                type: 'default',
+                style: { stroke: '#a78bfa', strokeWidth: 2, strokeDasharray: '6 3' },
+            });
+
+            // Job posting card → optimizer edge
+            allEdges.push({
+                id: 'edge-job-optimizer',
+                source: 'job-posting-card',
+                sourceHandle: 'jp-out',
+                target: 'optimizer-node',
+                targetHandle: 'optimizer-in-job',
+                type: 'default',
+                style: { stroke: '#a78bfa', strokeWidth: 2, strokeDasharray: '6 3' },
+            });
+
+            // Generated resume node (appears after optimization completes)
+            if (optimizerState.status === 'done' && optimizerState.generatedResumeId) {
+                allNodes.push({
+                    id: 'generated-resume',
+                    type: 'generatedResume',
+                    position: { x: 0, y: 0 },
+                    data: {
+                        resumeTitle: optimizerState.generatedResumeTitle ?? 'Optimized Resume',
+                        sectionCount: optimizerState.generatedResumeSectionCount ?? 0,
+                        resumeId: optimizerState.generatedResumeId,
+                        sourceHandles: [],
+                        targetHandles: [{ id: 'generated-resume-in' }],
+                    } satisfies GeneratedResumeNodeData,
+                    draggable: true,
+                    selectable: true,
+                    width: GENERATED_RESUME_W,
+                    height: GENERATED_RESUME_H,
+                });
+
+                // Optimizer → generated resume edge
+                allEdges.push({
+                    id: 'edge-optimizer-generated',
+                    source: 'optimizer-node',
+                    sourceHandle: 'optimizer-out',
+                    target: 'generated-resume',
+                    targetHandle: 'generated-resume-in',
+                    type: 'default',
+                    style: { stroke: '#4ade80', strokeWidth: 2 },
+                });
+            }
         }
 
         // Handle arrays are now defined inline on each node above.
@@ -1807,7 +2130,7 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
         });
 
         return { initialNodes: allNodes, initialEdges: allEdges };
-    }, [flow, resumes, uid, expandedResumes, expandedChildren, expandedSubItems, childrenByResume, activeFilters, jobPostingStructured, toggleSubItemExpand]);
+    }, [flow, resumes, uid, expandedResumes, expandedChildren, expandedSubItems, childrenByResume, activeFilters, jobPostingStructured, toggleSubItemExpand, onOptimize, optimizerState, handleOptimize]);
 
     /** Handle clicks on both resume cards (level 0) and child nodes (level 1). */
     const handleNodeClick = useCallback((_event: React.MouseEvent, node: Node) => {
