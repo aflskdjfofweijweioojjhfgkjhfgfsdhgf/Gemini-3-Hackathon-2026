@@ -1094,6 +1094,8 @@ export interface FlowCanvasProps {
     initialGraphState?: FlowGraphState;
     /** Called whenever the graph UI state changes so it can be saved. */
     onGraphStateChange?: (state: FlowGraphState) => void;
+    /** Ref that will be populated with a reset-layout callback the parent can invoke. */
+    onResetLayoutRef?: React.MutableRefObject<(() => void) | null>;
 }
 
 /**
@@ -1109,7 +1111,8 @@ export interface FlowCanvasProps {
  * ELK's layered algorithm (direction: RIGHT) automatically computes optimal
  * positions for all nodes based on the edge graph.
  */
-const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, activeFilters, initialGraphState, onGraphStateChange }) => {
+const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, activeFilters, initialGraphState, onGraphStateChange, onResetLayoutRef }) => {
+    const [resetKey, setResetKey] = useState(0);
     /** Set of expanded resume card IDs (level 0 → level 1). */
     const [expandedResumes, setExpandedResumes] = useState<Set<string>>(
         () => new Set(initialGraphState?.expandedResumes ?? []),
@@ -1470,6 +1473,20 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
         emitGraphState();
     }, [emitGraphState]);
 
+    // Expose reset-layout callback to the parent
+    useEffect(() => {
+        if (onResetLayoutRef) {
+            onResetLayoutRef.current = () => {
+                nodePositionsRef.current = {};
+                viewportRef.current = undefined;
+                setResetKey(k => k + 1);
+            };
+        }
+        return () => {
+            if (onResetLayoutRef) onResetLayoutRef.current = null;
+        };
+    }, [onResetLayoutRef]);
+
     return (
         <ReactFlowProvider>
             <LayoutFlow
@@ -1477,10 +1494,11 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
                 initialEdges={initialEdges}
                 nodeTypes={nodeTypes}
                 handleNodeClick={handleNodeClick}
-                savedViewport={savedViewportRef.current}
-                savedNodePositions={initialGraphState?.nodePositions}
+                savedViewport={resetKey > 0 ? undefined : savedViewportRef.current}
+                savedNodePositions={resetKey > 0 ? undefined : initialGraphState?.nodePositions}
                 onViewportChange={handleViewportChange}
                 onNodeDragStop={handleNodeDragStop}
+                resetKey={resetKey}
             />
         </ReactFlowProvider>
     );
@@ -1499,7 +1517,8 @@ const LayoutFlow: React.FC<{
     savedNodePositions?: Record<string, { x: number; y: number }>;
     onViewportChange?: (vp: { x: number; y: number; zoom: number }) => void;
     onNodeDragStop?: (_event: React.MouseEvent, node: Node) => void;
-}> = ({ initialNodes, initialEdges, nodeTypes, handleNodeClick, savedViewport, savedNodePositions, onViewportChange, onNodeDragStop }) => {
+    resetKey?: number;
+}> = ({ initialNodes, initialEdges, nodeTypes, handleNodeClick, savedViewport, savedNodePositions, onViewportChange, onNodeDragStop, resetKey }) => {
     const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
     const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
     const { fitView, setViewport } = useReactFlow();
@@ -1551,7 +1570,7 @@ const LayoutFlow: React.FC<{
                 });
             },
         );
-    }, [initialNodes, initialEdges, setNodes, setEdges, fitView, setViewport, savedViewport, savedNodePositions]);
+    }, [initialNodes, initialEdges, setNodes, setEdges, fitView, setViewport, savedViewport, savedNodePositions, resetKey]);
 
     return (
         <div className="w-full h-full">

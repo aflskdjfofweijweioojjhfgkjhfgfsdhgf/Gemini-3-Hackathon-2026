@@ -1,4 +1,4 @@
-import { Check, Loader2 } from 'lucide-react';
+import { Check, LayoutGrid, Loader2 } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -39,6 +39,9 @@ const FlowPage: React.FC = () => {
     const [availableSections, setAvailableSections] = useState<Set<string>>(new Set());
     /** Active filter chips — initialised to match available sections after load. */
     const [activeFilters, setActiveFilters] = useState<Set<string>>(new Set());
+
+    /** Ref for triggering a layout reset from the canvas child. */
+    const resetLayoutRef = useRef<(() => void) | null>(null);
 
     const toggleFilter = useCallback((key: string) => {
         setActiveFilters(prev => {
@@ -233,6 +236,19 @@ const FlowPage: React.FC = () => {
                             </button>
                         );
                     })}
+
+                    {/* Spacer */}
+                    <div className="flex-1" />
+
+                    {/* Reset Layout */}
+                    <button
+                        onClick={() => resetLayoutRef.current?.()}
+                        className="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium transition-colors border border-transparent text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/50 shrink-0"
+                        title="Reset layout to auto-arranged positions"
+                    >
+                        <LayoutGrid className="h-3 w-3" />
+                        <span className="hidden sm:inline">Reset Layout</span>
+                    </button>
                 </div>
             </div>
 
@@ -246,6 +262,7 @@ const FlowPage: React.FC = () => {
                     activeFilters={activeFilters}
                     initialGraphState={flow.graphState}
                     onGraphStateChange={handleGraphStateChange}
+                    onResetLayoutRef={resetLayoutRef}
                 />
             </div>
         </div>
