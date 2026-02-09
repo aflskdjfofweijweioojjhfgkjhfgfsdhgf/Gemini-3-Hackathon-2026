@@ -14,6 +14,7 @@ import { StructuredJobPostingResponse } from '../services/jobPostingService';
 import { optimizeResume } from '../services/optimizerService';
 import { mapStructuredToResumeData } from '../services/resumeMapper';
 import { FlowDoc, FlowGraphState, ResumeIndexEntry, ResumeNode } from '../types';
+import { generateMarkdown } from '../utils/markdownBlocks';
 import FlowCanvas, { getAvailableSections, getJobPostingSections, SECTION_BLOCKS } from './FlowCanvas';
 
 /** Debounce delay for auto-saving the title (ms). */
@@ -217,7 +218,7 @@ const FlowPage: React.FC = () => {
             description: `ATS-optimized resume generated for "${jobTitle}" at "${company}" from ${fullNodes.length} source resume(s).`,
             resumeTitle,
             data: resumeData,
-            markdown: '',
+            markdown: generateMarkdown(resumeData),
             metadata: {
                 source: 'optimizer',
                 flowId: flow.id,
