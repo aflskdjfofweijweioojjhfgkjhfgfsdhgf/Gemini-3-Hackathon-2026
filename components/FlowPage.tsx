@@ -61,6 +61,7 @@ const FlowPage: React.FC = () => {
         (async () => {
             const doc = await getFlow(currentUser.uid, flowId);
             if (doc) {
+                console.log('[FlowPage] Loaded FlowDoc, graphState:', doc.graphState);
                 setFlow(doc);
                 setTitle(doc.title);
 
@@ -129,13 +130,20 @@ const FlowPage: React.FC = () => {
     const latestGraphState = useRef<FlowGraphState | null>(null);
 
     const handleGraphStateChange = useCallback(
-        (state: FlowGraphState) => { latestGraphState.current = state; },
+        (state: FlowGraphState) => {
+            console.log('[FlowPage] graphState updated in ref:', state);
+            latestGraphState.current = state;
+        },
         [],
     );
 
     /** Persist the current graph state to Firestore (fire-and-forget). */
     const saveGraphState = useCallback(() => {
-        if (!currentUser || !flowId || !latestGraphState.current) return;
+        if (!currentUser || !flowId || !latestGraphState.current) {
+            console.log('[FlowPage] saveGraphState skipped:', { hasUser: !!currentUser, flowId, hasState: !!latestGraphState.current });
+            return;
+        }
+        console.log('[FlowPage] Saving graphState to Firestore:', latestGraphState.current);
         updateFlowGraphState(currentUser.uid, flowId, latestGraphState.current);
     }, [currentUser, flowId]);
 
