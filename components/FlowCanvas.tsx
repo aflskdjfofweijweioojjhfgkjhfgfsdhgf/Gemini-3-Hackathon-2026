@@ -1624,33 +1624,41 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
     /** Ref to the saved viewport so LayoutFlow can restore instead of fitView. */
     const savedViewportRef = useRef(initialGraphState?.viewport);
 
-    /** Optimizer node state: tracks generation status and result. */
-    const [optimizerState, setOptimizerState] = useState<{
+    /**
+     * Persisted list of optimizer-generated resumes.
+     * Initialized from graphState so results survive page navigation.
+     */
+    const [generatedResumes, setGeneratedResumes] = useState<
+        Array<{ resumeId: string; resumeTitle: string; sectionCount: number }>
+    >(() => initialGraphState?.generatedResumes ?? []);
+
+    /** Tracks only the current generation attempt (idle/generating/error). */
+    const [optimizerStatus, setOptimizerStatus] = useState<{
         status: OptimizerStatus;
         errorMessage?: string;
-        generatedResumeId?: string;
-        generatedResumeTitle?: string;
-        generatedResumeSectionCount?: number;
     }>({ status: 'idle' });
 
-    /** Trigger the optimization callback and manage optimizer node state. */
+    /** Trigger the optimization callback, append result to the persisted list. */
     const handleOptimize = useCallback(async () => {
         if (!onOptimize) return;
-        setOptimizerState({ status: 'generating' });
+        setOptimizerStatus({ status: 'generating' });
         try {
             const result = await onOptimize();
             if (result) {
-                setOptimizerState({
-                    status: 'done',
-                    generatedResumeId: result.resumeId,
-                    generatedResumeTitle: result.resumeTitle,
-                    generatedResumeSectionCount: result.sectionCount,
-                });
+                setGeneratedResumes(prev => [
+                    ...prev,
+                    {
+                        resumeId: result.resumeId,
+                        resumeTitle: result.resumeTitle,
+                        sectionCount: result.sectionCount,
+                    },
+                ]);
+                setOptimizerStatus({ status: 'idle' });
             } else {
-                setOptimizerState({ status: 'error', errorMessage: 'Optimization returned no result' });
+                setOptimizerStatus({ status: 'error', errorMessage: 'Optimization returned no result' });
             }
         } catch (e) {
-            setOptimizerState({
+            setOptimizerStatus({
                 status: 'error',
                 errorMessage: e instanceof Error ? e.message : 'Unknown error',
             });
@@ -2041,16 +2049,17 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
 
         // ── Layer 7: Optimizer node (appears when both structured resume and job posting exist) ──
         if (jobPostingStructured && onOptimize) {
+            const hasResults = generatedResumes.length > 0;
             allNodes.push({
                 id: 'optimizer-node',
                 type: 'optimizerNode',
                 position: { x: 0, y: 0 },
                 data: {
-                    status: optimizerState.status,
-                    errorMessage: optimizerState.errorMessage,
+                    status: optimizerStatus.status,
+                    errorMessage: optimizerStatus.errorMessage,
                     onGenerate: handleOptimize,
-                    generatedResumeId: optimizerState.generatedResumeId,
-                    sourceHandles: optimizerState.status === 'done' ? [{ id: 'optimizer-out' }] : [],
+                    generatedResumeId: generatedResumes[generatedResumes.length - 1]?.resumeId,
+                    sourceHandles: hasResults ? [{ id: 'optimizer-out' }] : [],
                     targetHandles: [
                         { id: 'optimizer-in-resume' },
                         { id: 'optimizer-in-job' },
@@ -2084,18 +2093,19 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
                 style: { stroke: '#a78bfa', strokeWidth: 2, strokeDasharray: '6 3' },
             });
 
-            // Generated resume node (appears after optimization completes)
-            if (optimizerState.status === 'done' && optimizerState.generatedResumeId) {
+            // Generated resume nodes — one per optimizer result, persisted
+            for (const gen of generatedResumes) {
+                const genNodeId = `generated-resume-${gen.resumeId}`;
                 allNodes.push({
-                    id: 'generated-resume',
+                    id: genNodeId,
                     type: 'generatedResume',
                     position: { x: 0, y: 0 },
                     data: {
-                        resumeTitle: optimizerState.generatedResumeTitle ?? 'Optimized Resume',
-                        sectionCount: optimizerState.generatedResumeSectionCount ?? 0,
-                        resumeId: optimizerState.generatedResumeId,
+                        resumeTitle: gen.resumeTitle,
+                        sectionCount: gen.sectionCount,
+                        resumeId: gen.resumeId,
                         sourceHandles: [],
-                        targetHandles: [{ id: 'generated-resume-in' }],
+                        targetHandles: [{ id: `${genNodeId}-in` }],
                     } satisfies GeneratedResumeNodeData,
                     draggable: true,
                     selectable: true,
@@ -2105,11 +2115,11 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
 
                 // Optimizer → generated resume edge
                 allEdges.push({
-                    id: 'edge-optimizer-generated',
+                    id: `edge-optimizer-${gen.resumeId}`,
                     source: 'optimizer-node',
                     sourceHandle: 'optimizer-out',
-                    target: 'generated-resume',
-                    targetHandle: 'generated-resume-in',
+                    target: genNodeId,
+                    targetHandle: `${genNodeId}-in`,
                     type: 'default',
                     style: { stroke: '#4ade80', strokeWidth: 2 },
                 });
@@ -2130,7 +2140,7 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
         });
 
         return { initialNodes: allNodes, initialEdges: allEdges };
-    }, [flow, resumes, uid, expandedResumes, expandedChildren, expandedSubItems, childrenByResume, activeFilters, jobPostingStructured, toggleSubItemExpand, onOptimize, optimizerState, handleOptimize]);
+    }, [flow, resumes, uid, expandedResumes, expandedChildren, expandedSubItems, childrenByResume, activeFilters, jobPostingStructured, toggleSubItemExpand, onOptimize, optimizerStatus, generatedResumes, handleOptimize]);
 
     /** Handle clicks on both resume cards (level 0) and child nodes (level 1). */
     const handleNodeClick = useCallback((_event: React.MouseEvent, node: Node) => {
@@ -2156,8 +2166,9 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
             activeFilters: Array.from(activeFilters),
             viewport: viewportRef.current,
             nodePositions: nodePositionsRef.current,
+            generatedResumes,
         });
-    }, [expandedResumes, expandedChildren, expandedSubItems, activeFilters, onGraphStateChange]);
+    }, [expandedResumes, expandedChildren, expandedSubItems, activeFilters, generatedResumes, onGraphStateChange]);
 
     // Fire whenever any expansion or filter state changes
     const isFirstRender = useRef(true);

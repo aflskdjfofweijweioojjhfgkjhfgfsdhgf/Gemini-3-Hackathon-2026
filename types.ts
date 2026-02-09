@@ -620,6 +620,15 @@ export interface FlowGraphState {
   viewport?: { x: number; y: number; zoom: number };
   /** User-dragged node positions that override ELK-computed layout. */
   nodePositions?: Record<string, { x: number; y: number }>;
+  /** Optimizer-generated resume results persisted across page visits. */
+  generatedResumes?: Array<{
+    /** Firestore resume node ID. */
+    resumeId: string;
+    /** Display title shown on the canvas node. */
+    resumeTitle: string;
+    /** Number of populated sections (work, education, skills, etc.). */
+    sectionCount: number;
+  }>;
 }
 
 export interface FlowDoc {
