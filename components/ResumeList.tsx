@@ -9,6 +9,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { v4 as uuidv4 } from 'uuid';
 import { useAuth } from '../context/AuthContext';
+import { useSubscription } from '../context/SubscriptionContext';
 import {
   createFlow,
   deleteNode,
@@ -27,6 +28,7 @@ import ResumeCard from './ResumeCard';
  */
 const ResumeList: React.FC = () => {
   const { currentUser } = useAuth();
+  const { isPro } = useSubscription();
 
   const [resumes, setResumes] = useState<ResumeIndexEntry[]>([]);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
@@ -200,8 +202,8 @@ const ResumeList: React.FC = () => {
                 key={`r-${resume.id}`}
                 resume={resume}
                 uid={uid!}
-                isSelected={selectedIds.has(resume.id)}
-                onToggle={toggleSelection}
+                isSelected={isPro ? selectedIds.has(resume.id) : false}
+                onToggle={isPro ? toggleSelection : undefined}
                 onDelete={handleDeleteClick}
               />
             ))}
