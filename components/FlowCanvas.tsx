@@ -583,17 +583,17 @@ const CategoryGroupNode: React.FC<NodeProps<Node<CategoryGroupNodeData>>> = ({ d
             <div className="divide-y divide-gray-100 dark:divide-gray-700/50">
                 {data.items.map((item, idx) => {
                     const isItemExpanded = data.expandedSubItems.has(item.id);
-                    const hasSubItems = item.subItems.length > 0;
+                    const isExpandable = item.subItems.length > 0 || Object.values(item.fields).some(Boolean);
                     return (
                         <div key={item.id}>
                             {/* Main item row */}
                             <div
-                                className={`group flex items-center gap-2 px-3 transition-colors ${hasSubItems ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700/40' : 'hover:bg-gray-50 dark:hover:bg-gray-700/40'}`}
+                                className={`group flex items-center gap-2 px-3 transition-colors ${isExpandable ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700/40' : 'hover:bg-gray-50 dark:hover:bg-gray-700/40'}`}
                                 style={{ height: CATEGORY_ITEM_ROW_H }}
-                                onClick={hasSubItems ? () => data.onToggleSubItem(item.id) : undefined}
+                                onClick={isExpandable ? () => data.onToggleSubItem(item.id) : undefined}
                             >
                                 {/* Expand chevron or item index */}
-                                {hasSubItems ? (
+                                {isExpandable ? (
                                     <span className="w-4 shrink-0 flex items-center justify-center">
                                         {isItemExpanded
                                             ? <ChevronDown className="h-3 w-3 text-gray-400 dark:text-gray-500" />
@@ -607,7 +607,7 @@ const CategoryGroupNode: React.FC<NodeProps<Node<CategoryGroupNodeData>>> = ({ d
                                 <span className="text-xs text-gray-700 dark:text-gray-300 truncate flex-1">
                                     {item.label}
                                 </span>
-                                {hasSubItems && (
+                                {item.subItems.length > 0 && (
                                     <span className="text-[10px] text-gray-400 dark:text-gray-500 shrink-0 tabular-nums">
                                         {item.subItems.length}
                                     </span>
