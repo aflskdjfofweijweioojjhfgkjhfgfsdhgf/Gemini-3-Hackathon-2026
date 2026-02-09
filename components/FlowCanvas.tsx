@@ -382,8 +382,8 @@ interface CategoryGroupItem {
     id: string;
     /** Display label for the item row. */
     label: string;
-    /** Number of sub-items (e.g. responsibilities). */
-    subItemCount: number;
+    /** Expandable sub-items (e.g. responsibilities, keywords). */
+    subItems: string[];
 }
 
 interface CategoryGroupNodeData extends Record<string, unknown> {
@@ -495,15 +495,30 @@ SECTION_BLOCKS.forEach(b => {
 const ICON_MAP: Record<string, React.FC<{ className?: string }>> = {};
 SECTION_BLOCKS.forEach(b => { ICON_MAP[b.key] = b.icon; });
 
+// ── Sub-item row height for expanded items ──
+const SUB_ITEM_ROW_H = 26;
+
 // ── CategoryGroupNode (grouped resume items per section) ────
 
 /**
  * Custom node type that groups all resume items for a single section
  * (e.g. all Work Experience entries) into one card. Each item is rendered
- * as a row with inline edit and delete actions.
+ * as a row with inline edit and delete actions. Items with sub-items
+ * (e.g. responsibilities) can be expanded to show the actual line items.
  */
 const CategoryGroupNode: React.FC<NodeProps<Node<CategoryGroupNodeData>>> = ({ data }) => {
     const Icon = ICON_MAP[data.sectionKey] ?? FileText;
+    const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
+
+    const toggleItem = useCallback((itemId: string) => {
+        setExpandedItems((prev) => {
+            const next = new Set(prev);
+            if (next.has(itemId)) next.delete(itemId);
+            else next.add(itemId);
+            return next;
+        });
+    }, []);
+
     return (
         <div
             className="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-md overflow-hidden"
@@ -542,48 +557,107 @@ const CategoryGroupNode: React.FC<NodeProps<Node<CategoryGroupNodeData>>> = ({ d
 
             {/* ── Item rows ── */}
             <div className="divide-y divide-gray-100 dark:divide-gray-700/50">
-                {data.items.map((item, idx) => (
-                    <div
-                        key={item.id}
-                        className="group flex items-center gap-2 px-3 hover:bg-gray-50 dark:hover:bg-gray-700/40 transition-colors"
-                        style={{ height: CATEGORY_ITEM_ROW_H }}
-                    >
-                        <span className="text-xs text-gray-400 dark:text-gray-500 w-4 text-right shrink-0 font-mono">
-                            {idx + 1}
-                        </span>
-                        <span className="text-xs text-gray-700 dark:text-gray-300 truncate flex-1">
-                            {item.label}
-                        </span>
-                        {item.subItemCount > 0 && (
-                            <span className="text-[10px] text-gray-400 dark:text-gray-500 shrink-0 tabular-nums">
-                                {item.subItemCount} sub
-                            </span>
-                        )}
-                        {/* Edit/Delete actions — visible on hover */}
-                        <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-                            <button
-                                className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-400 hover:text-blue-500 transition-colors"
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    console.log('[CategoryGroup] Edit:', data.resumeId, data.sectionKey, idx);
-                                }}
-                                title="Edit item"
+                {data.items.map((item, idx) => {
+                    const isItemExpanded = expandedItems.has(item.id);
+                    const hasSubItems = item.subItems.length > 0;
+                    return (
+                        <div key={item.id}>
+                            {/* Main item row */}
+                            <div
+                                className={`group flex items-center gap-2 px-3 transition-colors ${hasSubItems ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700/40' : 'hover:bg-gray-50 dark:hover:bg-gray-700/40'}`}
+                                style={{ height: CATEGORY_ITEM_ROW_H }}
+                                onClick={hasSubItems ? () => toggleItem(item.id) : undefined}
                             >
-                                <Pencil className="h-3 w-3" />
-                            </button>
-                            <button
-                                className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-400 hover:text-red-500 transition-colors"
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    console.log('[CategoryGroup] Delete:', data.resumeId, data.sectionKey, idx);
-                                }}
-                                title="Delete item"
-                            >
-                                <Trash2 className="h-3 w-3" />
-                            </button>
+                                {/* Expand chevron or item index */}
+                                {hasSubItems ? (
+                                    <span className="w-4 shrink-0 flex items-center justify-center">
+                                        {isItemExpanded
+                                            ? <ChevronDown className="h-3 w-3 text-gray-400 dark:text-gray-500" />
+                                            : <ChevronRight className="h-3 w-3 text-gray-400 dark:text-gray-500" />}
+                                    </span>
+                                ) : (
+                                    <span className="text-xs text-gray-400 dark:text-gray-500 w-4 text-right shrink-0 font-mono">
+                                        {idx + 1}
+                                    </span>
+                                )}
+                                <span className="text-xs text-gray-700 dark:text-gray-300 truncate flex-1">
+                                    {item.label}
+                                </span>
+                                {hasSubItems && (
+                                    <span className="text-[10px] text-gray-400 dark:text-gray-500 shrink-0 tabular-nums">
+                                        {item.subItems.length}
+                                    </span>
+                                )}
+                                {/* Edit/Delete actions — visible on hover */}
+                                <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+                                    <button
+                                        className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-400 hover:text-blue-500 transition-colors"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            console.log('[CategoryGroup] Edit:', data.resumeId, data.sectionKey, idx);
+                                        }}
+                                        title="Edit item"
+                                    >
+                                        <Pencil className="h-3 w-3" />
+                                    </button>
+                                    <button
+                                        className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-400 hover:text-red-500 transition-colors"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            console.log('[CategoryGroup] Delete:', data.resumeId, data.sectionKey, idx);
+                                        }}
+                                        title="Delete item"
+                                    >
+                                        <Trash2 className="h-3 w-3" />
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Expanded sub-items */}
+                            {isItemExpanded && (
+                                <div className="bg-gray-50/50 dark:bg-gray-800/80 border-t border-gray-100 dark:border-gray-700/50">
+                                    {item.subItems.map((sub, si) => (
+                                        <div
+                                            key={`${item.id}-sub-${si}`}
+                                            className="group/sub flex items-center gap-2 pl-8 pr-3 hover:bg-gray-100/80 dark:hover:bg-gray-700/30 transition-colors"
+                                            style={{ height: SUB_ITEM_ROW_H }}
+                                        >
+                                            <span className="text-[10px] text-gray-300 dark:text-gray-600 w-3 text-right shrink-0 font-mono">
+                                                {si + 1}
+                                            </span>
+                                            <span className="text-[11px] text-gray-600 dark:text-gray-400 truncate flex-1 leading-tight">
+                                                {sub}
+                                            </span>
+                                            {/* Sub-item edit/delete */}
+                                            <div className="flex items-center gap-0.5 opacity-0 group-hover/sub:opacity-100 transition-opacity shrink-0">
+                                                <button
+                                                    className="p-0.5 rounded hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-300 hover:text-blue-500 transition-colors"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        console.log('[CategoryGroup] Edit sub:', data.resumeId, data.sectionKey, idx, si);
+                                                    }}
+                                                    title="Edit sub-item"
+                                                >
+                                                    <Pencil className="h-2.5 w-2.5" />
+                                                </button>
+                                                <button
+                                                    className="p-0.5 rounded hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-300 hover:text-red-500 transition-colors"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        console.log('[CategoryGroup] Delete sub:', data.resumeId, data.sectionKey, idx, si);
+                                                    }}
+                                                    title="Delete sub-item"
+                                                >
+                                                    <Trash2 className="h-2.5 w-2.5" />
+                                                </button>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
                         </div>
-                    </div>
-                ))}
+                    );
+                })}
             </div>
         </div>
     );
@@ -1101,7 +1175,7 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
                     const catItems: CategoryGroupItem[] = items.map((item) => ({
                         id: item.id,
                         label: item.label,
-                        subItemCount: item.subItems.length,
+                        subItems: item.subItems,
                     }));
                     const nodeHeight = CATEGORY_HEADER_H + items.length * CATEGORY_ITEM_ROW_H;
 
