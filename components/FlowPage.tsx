@@ -242,8 +242,22 @@ const FlowPage: React.FC = () => {
 
         console.log(`[FlowPage] Optimized resume saved: ${nodeId} — "${resumeTitle}"`);
 
+        // Eagerly persist graph state with the new generated resume entry
+        // so it survives even if the user navigates away before unmount fires
+        const entry = { resumeId: nodeId, resumeTitle, sectionCount };
+        if (latestGraphState.current) {
+            latestGraphState.current = {
+                ...latestGraphState.current,
+                generatedResumes: [
+                    ...(latestGraphState.current.generatedResumes ?? []),
+                    entry,
+                ],
+            };
+        }
+        saveGraphState();
+
         return { resumeId: nodeId, resumeTitle, sectionCount };
-    }, [currentUser, flow, fullNodes]);
+    }, [currentUser, flow, fullNodes, saveGraphState]);
 
     /** Save on browser tab close / reload. */
     useEffect(() => {
