@@ -36,7 +36,9 @@ import {
     Heart,
     Languages,
     Mail,
+    Pencil,
     Share2,
+    Trash2,
     User,
     Wrench,
     X,
@@ -62,6 +64,12 @@ const SECTION_GROUP_H = 70;
 const SECTION_CHILD_PAD = 10;
 const STRUCTURED_RESUME_W = 280;
 const STRUCTURED_RESUME_H = 160;
+/** Width of category group nodes. */
+const CATEGORY_GROUP_W = 360;
+/** Per-item row height inside a category group node. */
+const CATEGORY_ITEM_ROW_H = 32;
+/** Header height for the category label. */
+const CATEGORY_HEADER_H = 44;
 
 // ── ELK layout engine ────────────────────────────────────
 
@@ -368,6 +376,33 @@ interface SectionGroupData extends Record<string, unknown> {
     targetHandles: HandleItem[];
 }
 
+/** Data carried by a category group node (grouped resume items). */
+interface CategoryGroupItem {
+    /** Unique id for this item within the category. */
+    id: string;
+    /** Display label for the item row. */
+    label: string;
+    /** Number of sub-items (e.g. responsibilities). */
+    subItemCount: number;
+}
+
+interface CategoryGroupNodeData extends Record<string, unknown> {
+    /** Resume section key (e.g. 'workExperience'). */
+    sectionKey: string;
+    /** Human-readable section label (e.g. 'Work Experience'). */
+    label: string;
+    /** CSS classes for the header background. */
+    colorBg: string;
+    /** CSS classes for the icon/text color. */
+    colorText: string;
+    /** Items in this category. */
+    items: CategoryGroupItem[];
+    /** ID of the parent resume (for edit/delete callbacks). */
+    resumeId: string;
+    sourceHandles: HandleItem[];
+    targetHandles: HandleItem[];
+}
+
 interface SectionPlaceholderData extends Record<string, unknown> {
     label: string;
     sourceHandles: HandleItem[];
@@ -459,6 +494,100 @@ SECTION_BLOCKS.forEach(b => {
 
 const ICON_MAP: Record<string, React.FC<{ className?: string }>> = {};
 SECTION_BLOCKS.forEach(b => { ICON_MAP[b.key] = b.icon; });
+
+// ── CategoryGroupNode (grouped resume items per section) ────
+
+/**
+ * Custom node type that groups all resume items for a single section
+ * (e.g. all Work Experience entries) into one card. Each item is rendered
+ * as a row with inline edit and delete actions.
+ */
+const CategoryGroupNode: React.FC<NodeProps<Node<CategoryGroupNodeData>>> = ({ data }) => {
+    const Icon = ICON_MAP[data.sectionKey] ?? FileText;
+    return (
+        <div
+            className="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-md overflow-hidden"
+            style={{ width: CATEGORY_GROUP_W }}
+        >
+            {/* ── Header ── */}
+            <div className={`flex items-center gap-2 px-3 py-2.5 ${data.colorBg}`}>
+                {(data.targetHandles ?? []).map((h) => (
+                    <Handle
+                        key={h.id}
+                        id={h.id}
+                        type="target"
+                        position={Position.Left}
+                        className="!w-2.5 !h-2.5 !bg-gray-300 dark:!bg-gray-600 !border-2 !border-gray-200 dark:!border-gray-700"
+                        style={h.y != null ? { top: h.y } : undefined}
+                    />
+                ))}
+                <Icon className={`h-4 w-4 shrink-0 ${data.colorText}`} />
+                <span className={`text-sm font-semibold ${data.colorText}`}>
+                    {data.label}
+                </span>
+                <span className="ml-auto text-xs text-gray-400 dark:text-gray-500 font-medium">
+                    {data.items.length} item{data.items.length !== 1 ? 's' : ''}
+                </span>
+                {(data.sourceHandles ?? []).map((h) => (
+                    <Handle
+                        key={h.id}
+                        id={h.id}
+                        type="source"
+                        position={Position.Right}
+                        className="!w-2.5 !h-2.5 !bg-gray-300 dark:!bg-gray-600 !border-2 !border-gray-200 dark:!border-gray-700"
+                        style={h.y != null ? { top: h.y } : undefined}
+                    />
+                ))}
+            </div>
+
+            {/* ── Item rows ── */}
+            <div className="divide-y divide-gray-100 dark:divide-gray-700/50">
+                {data.items.map((item, idx) => (
+                    <div
+                        key={item.id}
+                        className="group flex items-center gap-2 px-3 hover:bg-gray-50 dark:hover:bg-gray-700/40 transition-colors"
+                        style={{ height: CATEGORY_ITEM_ROW_H }}
+                    >
+                        <span className="text-xs text-gray-400 dark:text-gray-500 w-4 text-right shrink-0 font-mono">
+                            {idx + 1}
+                        </span>
+                        <span className="text-xs text-gray-700 dark:text-gray-300 truncate flex-1">
+                            {item.label}
+                        </span>
+                        {item.subItemCount > 0 && (
+                            <span className="text-[10px] text-gray-400 dark:text-gray-500 shrink-0 tabular-nums">
+                                {item.subItemCount} sub
+                            </span>
+                        )}
+                        {/* Edit/Delete actions — visible on hover */}
+                        <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+                            <button
+                                className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-400 hover:text-blue-500 transition-colors"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    console.log('[CategoryGroup] Edit:', data.resumeId, data.sectionKey, idx);
+                                }}
+                                title="Edit item"
+                            >
+                                <Pencil className="h-3 w-3" />
+                            </button>
+                            <button
+                                className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-400 hover:text-red-500 transition-colors"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    console.log('[CategoryGroup] Delete:', data.resumeId, data.sectionKey, idx);
+                                }}
+                                title="Delete item"
+                            >
+                                <Trash2 className="h-3 w-3" />
+                            </button>
+                        </div>
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+};
 
 /**
  * Level-1 child node representing a grouped resume data item
@@ -697,6 +826,7 @@ const nodeTypes = {
     resumeCard: ResumeCardNode,
     resumeChild: ResumeChildNode,
     resumeGrandchild: ResumeGrandchildNode,
+    categoryGroup: CategoryGroupNode,
     sectionGroup: SectionGroupNode,
     sectionPlaceholder: SectionPlaceholderNode,
     structuredResume: StructuredResumeNode,
@@ -954,87 +1084,69 @@ const FlowCanvas: React.FC<FlowCanvasProps> = ({ flow, resumes, fullNodes, uid, 
                     });
                 });
             } else {
-                // ── SCENARIO 2: Expanded — resume → children → section groups ──
-                filteredChildren.forEach((child) => {
-                    const isChildExpanded = expandedChildren.has(child.id) && child.subItems.length > 0;
+                // ── SCENARIO 2: Expanded — resume → category groups → section groups ──
+                // Group children by section key
+                const grouped = new Map<string, ResumeChildItem[]>();
+                filteredChildren.forEach((c) => {
+                    const list = grouped.get(c.sectionKey) ?? [];
+                    list.push(c);
+                    grouped.set(c.sectionKey, list);
+                });
 
-                    // Layer 2: Child node
-                    // Semantic handles: one target (from resume), one source (to section group)
+                grouped.forEach((items, sectionKey) => {
+                    const block = SECTION_BLOCKS.find((b) => b.key === sectionKey);
+                    if (!block) return;
+
+                    const catNodeId = `cat-${r.id}-${sectionKey}`;
+                    const catItems: CategoryGroupItem[] = items.map((item) => ({
+                        id: item.id,
+                        label: item.label,
+                        subItemCount: item.subItems.length,
+                    }));
+                    const nodeHeight = CATEGORY_HEADER_H + items.length * CATEGORY_ITEM_ROW_H;
+
+                    // Category group node
                     allNodes.push({
-                        id: child.id,
-                        type: 'resumeChild',
+                        id: catNodeId,
+                        type: 'categoryGroup',
                         position: { x: 0, y: 0 },
                         data: {
-                            label: child.label,
-                            sectionKey: child.sectionKey,
-                            childId: child.id,
-                            subItemCount: child.subItems.length,
-                            expanded: isChildExpanded,
-                            sourceHandles: [{ id: `${child.id}-out` }],
-                            targetHandles: [{ id: `${child.id}-in` }],
-                        },
+                            sectionKey,
+                            label: block.label,
+                            colorBg: block.color.bg,
+                            colorText: block.color.text,
+                            items: catItems,
+                            resumeId: r.id,
+                            sourceHandles: [{ id: `${catNodeId}-out` }],
+                            targetHandles: [{ id: `${catNodeId}-in` }],
+                        } satisfies CategoryGroupNodeData,
                         draggable: true,
                         selectable: true,
-                        width: CHILD_NODE_W,
-                        height: CHILD_NODE_H,
+                        width: CATEGORY_GROUP_W,
+                        height: nodeHeight,
                     });
 
-                    // Resume card → child edge
+                    // Resume card → category group edge
                     allEdges.push({
-                        id: `edge-rc-${child.id}`,
+                        id: `edge-rc-cat-${r.id}-${sectionKey}`,
                         source: resumeNodeId,
                         sourceHandle: `${resumeNodeId}-out`,
-                        target: child.id,
-                        targetHandle: `${child.id}-in`,
+                        target: catNodeId,
+                        targetHandle: `${catNodeId}-in`,
                         type: 'default',
-
                         style: { stroke: '#a78bfa', strokeWidth: 1.5 },
                     });
 
-                    // Child → section group edge (detailed connection)
+                    // Category group → section group edge
                     allEdges.push({
-                        id: `edge-child-sec-${child.id}`,
-                        source: child.id,
-                        sourceHandle: `${child.id}-out`,
-                        target: `section-group-${child.sectionKey}`,
-                        targetHandle: `section-group-${child.sectionKey}-in`,
+                        id: `edge-cat-sec-${r.id}-${sectionKey}`,
+                        source: catNodeId,
+                        sourceHandle: `${catNodeId}-out`,
+                        target: `section-group-${sectionKey}`,
+                        targetHandle: `section-group-${sectionKey}-in`,
                         type: 'deletable',
-
                         style: { stroke: '#c4b5fd', strokeWidth: 1.5 },
                     });
-
-                    // Expanded level-2 grandchildren (shown on child click)
-                    if (isChildExpanded) {
-                        child.subItems.forEach((sub, si) => {
-                            const gcId = `${child.id}-sub-${si}`;
-                            allNodes.push({
-                                id: gcId,
-                                type: 'resumeGrandchild',
-                                position: { x: 0, y: 0 },
-                                data: {
-                                    label: sub,
-                                    sectionKey: child.sectionKey,
-                                    sourceHandles: [{ id: `${gcId}-out` }],
-                                    targetHandles: [{ id: `${gcId}-in` }],
-                                },
-                                draggable: true,
-                                selectable: true,
-                                width: GRANDCHILD_NODE_W,
-                                height: GRANDCHILD_NODE_H,
-                            });
-
-                            // Child → grandchild edge
-                            allEdges.push({
-                                id: `edge-gc-${gcId}`,
-                                source: child.id,
-                                sourceHandle: `${child.id}-out`,
-                                target: gcId,
-                                targetHandle: `${gcId}-in`,
-                                type: 'default',
-                                style: { stroke: '#c4b5fd', strokeWidth: 1 },
-                            });
-                        });
-                    }
                 });
             }
         });
