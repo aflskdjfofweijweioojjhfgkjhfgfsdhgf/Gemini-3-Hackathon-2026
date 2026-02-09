@@ -1,11 +1,19 @@
 import {
     Archive,
+    Briefcase,
+    Clock,
+    Edit3,
+    FileText,
     GitMerge,
+    LayoutGrid,
+    List,
     Lock,
     Sparkles,
+    Trash2,
+    Zap,
 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useSubscription } from '../context/SubscriptionContext';
 import {
@@ -16,11 +24,34 @@ import { FlowIndexEntry } from '../types';
 import ConfirmDialog from './ConfirmDialog';
 import FlowCard from './FlowCard';
 
+type ViewMode = 'cards' | 'list';
+
+/**
+ * Formats a timestamp into a user-friendly relative time string.
+ *
+ * @param timestamp - Unix millisecond timestamp
+ * @returns Relative time string (e.g. "Today", "3d ago", "Jan 15")
+ */
+function formatRelativeTime(timestamp: number): string {
+    const diff = Date.now() - timestamp;
+    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+    if (days === 0) return 'Today';
+    if (days === 1) return 'Yesterday';
+    if (days < 7) return `${days}d ago`;
+    return new Date(timestamp).toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+    });
+}
+
+/** One hour in milliseconds — used for the "New" badge. */
+const ONE_HOUR_MS = 60 * 60 * 1000;
+
 /**
  * Top-level Flows page — Pro-gated.
  *
- * Shows a grid of `FlowCard` components for the authenticated user.
- * Non-Pro users see an upgrade prompt instead.
+ * Shows a grid or compact list of `FlowCard` / `FlowListRow` components
+ * for the authenticated user. Non-Pro users see an upgrade prompt instead.
  */
 const FlowsPage: React.FC = () => {
     const { currentUser } = useAuth();
@@ -29,6 +60,7 @@ const FlowsPage: React.FC = () => {
     const [flows, setFlows] = useState<FlowIndexEntry[]>([]);
     const [showDeleteDialog, setShowDeleteDialog] = useState(false);
     const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+    const [viewMode, setViewMode] = useState<ViewMode>('cards');
 
     const uid = currentUser?.uid;
 
@@ -72,6 +104,34 @@ const FlowsPage: React.FC = () => {
                                 </>
                             )}
                         </div>
+
+                        {isPro && flows.length > 0 && (
+                            <div className="flex items-center gap-2">
+                                {/* View toggle */}
+                                <div className="flex items-center rounded-lg border border-gray-200 dark:border-gray-700 p-0.5">
+                                    <button
+                                        onClick={() => setViewMode('cards')}
+                                        className={`flex items-center justify-center h-7 w-7 rounded-md transition-colors ${viewMode === 'cards'
+                                            ? 'bg-gray-900 dark:bg-white text-white dark:text-gray-900'
+                                            : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
+                                            }`}
+                                        title="Card view"
+                                    >
+                                        <LayoutGrid className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                        onClick={() => setViewMode('list')}
+                                        className={`flex items-center justify-center h-7 w-7 rounded-md transition-colors ${viewMode === 'list'
+                                            ? 'bg-gray-900 dark:bg-white text-white dark:text-gray-900'
+                                            : 'text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
+                                            }`}
+                                        title="List view"
+                                    >
+                                        <List className="w-3.5 h-3.5" />
+                                    </button>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 </div>
             </div>
@@ -119,11 +179,23 @@ const FlowsPage: React.FC = () => {
                             Go to Resumes
                         </Link>
                     </div>
-                ) : (
+                ) : viewMode === 'cards' ? (
+                    /* ── Card grid ──────────────────────────────────── */
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {sortedFlows.map(flow => (
                             <FlowCard
                                 key={`f-${flow.id}`}
+                                flow={flow}
+                                onDelete={handleDeleteClick}
+                            />
+                        ))}
+                    </div>
+                ) : (
+                    /* ── List view ──────────────────────────────────── */
+                    <div className="flex flex-col gap-1">
+                        {sortedFlows.map(flow => (
+                            <FlowListRow
+                                key={`fl-${flow.id}`}
                                 flow={flow}
                                 onDelete={handleDeleteClick}
                             />
@@ -139,6 +211,107 @@ const FlowsPage: React.FC = () => {
                     onConfirm={handleConfirmDelete}
                     onCancel={() => setShowDeleteDialog(false)}
                 />
+            </div>
+        </div>
+    );
+};
+
+/* ───────────────────────────────────────────────────────────────
+ *  Compact flow list row component
+ * ─────────────────────────────────────────────────────────────── */
+
+interface FlowListRowProps {
+    /** Flow index entry to display */
+    flow: FlowIndexEntry;
+    /** Called when the delete action is triggered */
+    onDelete?: (id: string) => void;
+}
+
+/**
+ * A compact list-row view of a flow, showing key metadata in a single
+ * horizontal line. Displays the flow icon, title, resume count, job
+ * posting info, timestamp, and quick actions (Open, Delete).
+ */
+const FlowListRow: React.FC<FlowListRowProps> = ({ flow, onDelete }) => {
+    const navigate = useNavigate();
+    const title = flow.title || 'Untitled Flow';
+    const isNew = Date.now() - flow.createdAt < ONE_HOUR_MS;
+
+    return (
+        <div
+            onClick={() => navigate(`/resumes/flow/${flow.id}`)}
+            className="group relative flex items-center gap-3 rounded-xl px-3 py-2.5 cursor-pointer transition-all hover:bg-indigo-50/60 dark:hover:bg-indigo-950/30"
+        >
+            {/* Flow icon */}
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-100 dark:bg-indigo-800/60 text-indigo-600 dark:text-indigo-300">
+                <GitMerge className="h-4 w-4" />
+            </div>
+
+            {/* Main content */}
+            <div className="flex-1 min-w-0 flex items-center gap-3">
+                {/* Title + meta */}
+                <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold text-gray-900 dark:text-white truncate">
+                            {title}
+                        </span>
+                        {isNew && (
+                            <span className="inline-flex items-center gap-0.5 shrink-0 rounded-full bg-amber-100 dark:bg-amber-900/50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                                <Zap className="h-2.5 w-2.5" />
+                                New
+                            </span>
+                        )}
+                    </div>
+                    <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">
+                        <span className="flex items-center gap-1 shrink-0">
+                            <FileText className="h-3 w-3 text-gray-400" />
+                            {flow.sourceResumeCount} resume{flow.sourceResumeCount !== 1 ? 's' : ''}
+                        </span>
+                        {flow.jobPostingTitle && (
+                            <span className="flex items-center gap-1 truncate">
+                                <Briefcase className="h-3 w-3 text-gray-400 shrink-0" />
+                                {flow.jobPostingTitle}
+                            </span>
+                        )}
+                        {flow.description && (
+                            <span className="truncate hidden sm:inline">
+                                {flow.description}
+                            </span>
+                        )}
+                    </div>
+                </div>
+
+                {/* Timestamp */}
+                <span className="text-xs text-gray-400 dark:text-gray-500 flex items-center gap-1 shrink-0 whitespace-nowrap">
+                    <Clock className="h-3 w-3" />
+                    {formatRelativeTime(flow.updatedAt)}
+                </span>
+            </div>
+
+            {/* Quick actions */}
+            <div className="flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                <button
+                    onClick={e => {
+                        e.stopPropagation();
+                        navigate(`/resumes/flow/${flow.id}`);
+                    }}
+                    className="flex items-center justify-center h-7 w-7 rounded-md text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                    title="Open"
+                >
+                    <Edit3 className="h-3.5 w-3.5" />
+                </button>
+                {onDelete && (
+                    <button
+                        onClick={e => {
+                            e.stopPropagation();
+                            onDelete(flow.id);
+                        }}
+                        className="flex items-center justify-center h-7 w-7 rounded-md text-gray-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
+                        title="Delete"
+                    >
+                        <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                )}
             </div>
         </div>
     );
